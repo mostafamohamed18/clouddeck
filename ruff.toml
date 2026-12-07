@@ -1,0 +1,11 @@
+line-length = 120
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# B008: FastAPI's Body()/Query() defaults. B019: Registry is one long-lived object per app.
+# UP017: keep datetime.timezone.utc (datetime.UTC needs Python 3.11).
+ignore = ["B008", "B019", "UP017"]
+
+[lint.isort]
+known-first-party = ["clouddeck"]

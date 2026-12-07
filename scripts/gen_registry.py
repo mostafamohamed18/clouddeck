@@ -18,6 +18,7 @@ Strategy (the emulator ships no coverage list, only /__admin/health):
 All connection settings come from CLI flags / CLOUDDECK_* env vars; nothing is
 environment-specific in this file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,14 +39,18 @@ from botocore.exceptions import ClientError
 
 READ_PREFIXES = ("List", "Describe", "Get", "Search", "Head", "Lookup", "BatchGet", "Query", "Scan")
 # Read-prefixed ops that are not side-effect free, or are too heavy, to call blindly.
-SKIP_OPS = re.compile(r"^(GetSessionToken|GetFederationToken|GetObjectTorrent|GetMedia|GetClip|"
-                      r"GetHLSStreamingSessionURL|GetDASHStreamingSessionURL|GetIdToken|"
-                      r"GetCredentialsForIdentity|GetOpenIdToken.*|GetAuthorizationToken|"
-                      r"GetLoginPassword|GetPasswordData|GetConsoleScreenshot|GetRandomPassword|"
-                      r"GetSecretValue|BatchGetSecretValue|GetParameters?WithDecryption)$")
-GENERIC_VALIDATION = re.compile(r"validation error(s)? detected|Invalid request body|"
-                                r"must contain the parameter|is not valid|failed to satisfy",
-                                re.I)
+SKIP_OPS = re.compile(
+    r"^(GetSessionToken|GetFederationToken|GetObjectTorrent|GetMedia|GetClip|"
+    r"GetHLSStreamingSessionURL|GetDASHStreamingSessionURL|GetIdToken|"
+    r"GetCredentialsForIdentity|GetOpenIdToken.*|GetAuthorizationToken|"
+    r"GetLoginPassword|GetPasswordData|GetConsoleScreenshot|GetRandomPassword|"
+    r"GetSecretValue|BatchGetSecretValue|GetParameters?WithDecryption)$"
+)
+GENERIC_VALIDATION = re.compile(
+    r"validation error(s)? detected|Invalid request body|"
+    r"must contain the parameter|is not valid|failed to satisfy",
+    re.IGNORECASE,
+)
 PLACEHOLDER = "clouddeckprobe0"
 
 
@@ -165,9 +170,14 @@ def make_client(svc: str, st: dict):
         verify=st["verify"],
         aws_access_key_id=st["access_key"],
         aws_secret_access_key=st["secret_key"],
-        config=Config(retries={"max_attempts": 1}, connect_timeout=5, read_timeout=20,
-                      parameter_validation=False, inject_host_prefix=False,
-                      s3={"addressing_style": "path"}),
+        config=Config(
+            retries={"max_attempts": 1},
+            connect_timeout=5,
+            read_timeout=20,
+            parameter_validation=False,
+            inject_host_prefix=False,
+            s3={"addressing_style": "path"},
+        ),
     )
 
 
@@ -187,8 +197,12 @@ def probe_op(client, op_model) -> dict:
         msg = str(e.response.get("Error", {}).get("Message", ""))
     except Exception as e:  # transport / parsing errors
         code, msg = type(e).__name__, str(e)[:200]
-    return {"result": classify(status, code, msg), "http": status, "code": code,
-            "ms": int((time.monotonic() - t0) * 1000)}
+    return {
+        "result": classify(status, code, msg),
+        "http": status,
+        "code": code,
+        "ms": int((time.monotonic() - t0) * 1000),
+    }
 
 
 def probe_service(svc: str, ops: list, st: dict) -> dict:
@@ -221,9 +235,10 @@ def is_probeable(op_model) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--endpoint"); ap.add_argument("--emulator-dir"); ap.add_argument("--ca-bundle")
-    ap.add_argument("--access-key"); ap.add_argument("--secret-key"); ap.add_argument("--region")
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "backend" / "clouddeck" / "data" / "services.json"))
+    for flag in ("--endpoint", "--emulator-dir", "--ca-bundle", "--access-key", "--secret-key", "--region"):
+        ap.add_argument(flag)
+    repo = Path(__file__).resolve().parent.parent
+    ap.add_argument("--out", default=str(repo / "backend" / "clouddeck" / "data" / "services.json"))
     ap.add_argument("--categories", default=str(Path(__file__).resolve().parent / "categories.json"))
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--max-ops-per-service", type=int, default=0, help="0 = all read ops")
@@ -249,8 +264,7 @@ def main() -> int:
         plan[s] = pr
 
     total = sum(len(v) for v in plan.values())
-    print(f"probing {total} read operations across {len(services)} services at {st['endpoint']}",
-          file=sys.stderr)
+    print(f"probing {total} read operations across {len(services)} services at {st['endpoint']}", file=sys.stderr)
     results: dict[str, dict[str, dict]] = {}
     with cf.ThreadPoolExecutor(a.workers) as ex:
         futs = {ex.submit(probe_service, s, plan[s], st): s for s in services}
@@ -288,8 +302,13 @@ def main() -> int:
     version = None
     try:
         import subprocess
-        version = subprocess.run(["aws-emulator", "--version"], capture_output=True, text=True,
-                                 timeout=10).stdout.splitlines()[0].split(":", 1)[1].strip()
+
+        version = (
+            subprocess.run(["aws-emulator", "--version"], capture_output=True, text=True, timeout=10)
+            .stdout.splitlines()[0]
+            .split(":", 1)[1]
+            .strip()
+        )
     except Exception:
         pass
     doc = {
@@ -304,6 +323,7 @@ def main() -> int:
 
     # summary
     from collections import Counter
+
     sc = Counter(v["status"] for v in out_services.values())
     oc = Counter(x for v in out_services.values() for x in v["operations"].values())
     print(json.dumps({"services": dict(sc), "operations": dict(oc), "out": a.out}, indent=1))
