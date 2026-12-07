@@ -1,0 +1,31 @@
+{
+  "name": "clouddeck-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@cloudscape-design/collection-hooks": "^1.0.111",
+    "@cloudscape-design/components": "^3.0.1433",
+    "@cloudscape-design/global-styles": "^1.0.72",
+    "@fontsource/open-sans": "^5.3.1",
+    "ace-builds": "^1.45.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

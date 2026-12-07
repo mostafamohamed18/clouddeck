@@ -1,0 +1,166 @@
+// Thin client for the CloudDeck backend. Endpoint/region travel as headers so that
+// every page follows the switchers in the top bar.
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  http: number;
+  notSupported?: boolean;
+  unreachable?: boolean;
+  upstreamMessage?: string;
+}
+
+export class ApiError extends Error {
+  code: string;
+  http: number;
+  notSupported: boolean;
+  unreachable: boolean;
+  constructor(b: ApiErrorBody) {
+    super(b.message);
+    this.code = b.code;
+    this.http = b.http;
+    this.notSupported = !!b.notSupported;
+    this.unreachable = !!b.unreachable;
+  }
+}
+
+const ctx = { endpoint: "", region: "" };
+export function setApiContext(endpoint: string, region: string) {
+  ctx.endpoint = endpoint;
+  ctx.region = region;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "X-CloudDeck": "1" };
+  if (ctx.endpoint) headers["X-CloudDeck-Endpoint"] = ctx.endpoint;
+  if (ctx.region) headers["X-CloudDeck-Region"] = ctx.region;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let res: Response;
+  try {
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin" });
+  } catch (e) {
+    throw new ApiError({ code: "NetworkError", message: `CloudDeck server unreachable: ${e}`, http: 0, unreachable: true });
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const err = (data as { error?: ApiErrorBody } | null)?.error;
+    if (res.status === 401 && err?.code === "Unauthenticated" && !location.pathname.startsWith("/login")) {
+      location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+    }
+    throw new ApiError(err ?? { code: `HTTP${res.status}`, message: text.slice(0, 300) || res.statusText, http: res.status });
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>("GET", path),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+  invoke: async <T = Record<string, unknown>>(
+    service: string,
+    op: string,
+    params: Record<string, unknown> = {},
+    opts: { paginate?: boolean; maxItems?: number } = {},
+  ): Promise<T> => {
+    const r = await request<{ result: T }>("POST", `/api/invoke/${encodeURIComponent(service)}/${encodeURIComponent(op)}`, {
+      params,
+      ...opts,
+    });
+    return r.result;
+  },
+};
+
+// ---------------------------------------------------------------- types
+export interface EndpointInfo {
+  name: string;
+  url: string;
+  type: string;
+  region: string;
+}
+export interface Meta {
+  version: string;
+  readOnly: boolean;
+  authEnabled: boolean;
+  defaultEndpoint: string;
+  endpoints: EndpointInfo[];
+  regions: string[];
+  registry: { emulatorVersion?: string; generatedAt?: string };
+}
+export interface Health {
+  name: string;
+  url: string;
+  reachable: boolean;
+  healthy: boolean;
+  type: string;
+  detail: unknown;
+  credentialSource: string | null;
+  caBundle: string | null;
+  region: string;
+}
+export type SupportStatus = "supported" | "unsupported" | "unknown" | "inconclusive" | "unprobed" | "error";
+export interface ServiceSummary {
+  name: string;
+  fullName: string;
+  shortName: string;
+  category: string;
+  status: SupportStatus;
+}
+export interface ResourceDef {
+  id: string;
+  label: string;
+  singular: string;
+  listOp: string;
+  listRequires: string[];
+  itemKey: string;
+  itemIsScalar: boolean;
+  paginated: boolean;
+  columns: string[];
+  idField: string | null;
+  arnField: string | null;
+  getOp: string | null;
+  createOp: string | null;
+  updateOp: string | null;
+  deleteOp: string | null;
+  tagsOp: string | null;
+  fieldMap: Record<string, Record<string, string>>;
+  /** extra optional params an op needs to be useful, e.g. {AttributeNames: ["All"]} */
+  defaults: Record<string, Record<string, unknown>>;
+}
+export interface OperationInfo {
+  name: string;
+  read: boolean;
+  status: SupportStatus;
+  paginated: boolean;
+  doc: string;
+  streamingOutput: boolean;
+}
+export interface ServiceDetail extends ServiceSummary {
+  apiVersion: string;
+  protocol: string;
+  global: boolean;
+  resources: ResourceDef[];
+  operations: OperationInfo[];
+}
+export interface ShapeDef {
+  type: string;
+  required?: string[];
+  members?: Record<string, { shape: string; doc: string; sensitive: boolean }>;
+  member?: string;
+  key?: string;
+  value?: string;
+  enum?: string[];
+  min?: number;
+  max?: number;
+  pattern?: string;
+}
+export interface InputShape {
+  operation: string;
+  root: string | null;
+  shapes: Record<string, ShapeDef>;
+  doc: string;
+  read: boolean;
+}

@@ -1,0 +1,11 @@
+import { chromium } from "@playwright/test";
+const b = await chromium.launch();
+const p = await b.newPage();
+p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && console.log("console", m.type(), m.text().slice(0, 300)));
+p.on("pageerror", (e) => console.log("pageerror", e.message.slice(0, 300)));
+p.on("requestfinished", async (r) => r.url().includes("/api/") && console.log("req", r.method(), r.url().replace(/^https?:\/\/[^/]+/, ""), (await r.response())?.status()));
+p.on("requestfailed", (r) => console.log("FAILED", r.url(), r.failure()?.errorText));
+await p.goto("http://127.0.0.1:3000/s/sqs/r/Queue");
+await p.waitForTimeout(8000);
+console.log("main text:", (await p.locator("main").innerText()).slice(0, 300).replace(/\n/g, " | "));
+await b.close();

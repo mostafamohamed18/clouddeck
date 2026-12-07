@@ -12,3 +12,5 @@ build/
 playwright-report/
 test-results/
 .tools/
+test-results/
+playwright-report/

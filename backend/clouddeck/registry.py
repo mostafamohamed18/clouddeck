@@ -242,9 +242,11 @@ class Registry:
                 "arnField": None,
                 "getOp": None,
                 "createOp": None,
+                "updateOp": None,
                 "deleteOp": None,
                 "tagsOp": None,
                 "fieldMap": {},
+                "defaults": {},
                 "_sing": sing,
             }
             if item_shape.type_name == "structure":
@@ -268,6 +270,16 @@ class Registry:
                 for cand in (f"Create{s}", f"Put{s}", f"Register{s}", f"Run{s}", f"Allocate{s}", f"Import{s}"):
                     if cand in names and not res["createOp"]:
                         res["createOp"] = cand
+                for cand in (
+                    f"Update{s}",
+                    f"Modify{s}",
+                    f"Update{s}Configuration",
+                    f"Set{s}Attributes",
+                    f"Modify{s}Attribute",
+                    f"Modify{s}Attributes",
+                ):
+                    if cand in names and not res["updateOp"]:
+                        res["updateOp"] = cand
                 for cand in (f"Delete{s}", f"Deregister{s}", f"Terminate{s}", f"Release{s}", f"Remove{s}"):
                     if cand in names and not res["deleteOp"]:
                         res["deleteOp"] = cand
@@ -276,19 +288,38 @@ class Registry:
                     res["tagsOp"] = t
                     break
             # Field mapping from list item to each op's required inputs.
-            for k in ("getOp", "deleteOp", "tagsOp"):
+            for k in ("getOp", "updateOp", "deleteOp", "tagsOp"):
                 if res[k]:
-                    fm = self._map_fields(m, res[k], item_shape, res, strict=(k == "tagsOp"))
+                    fm = self._map_fields(m, res[k], item_shape, res, strict=(k == "tagsOp"), partial=(k == "updateOp"))
                     if fm is None:
                         res[k] = None
                     else:
                         res["fieldMap"][res[k]] = fm
+            if res["getOp"]:
+                d = self._get_defaults(m, res["getOp"])
+                if d:
+                    res["defaults"][res["getOp"]] = d
             res.pop("_sing")
             prev = found.get(key)
             rank = (len(required), not op.startswith("List"))
             if prev is None or rank < (len(prev["listRequires"]), not prev["listOp"].startswith("List")):
                 found[key] = res
         return sorted(found.values(), key=lambda r: (len(r["listRequires"]) > 0, r["label"]))
+
+    def _get_defaults(self, m, op: str) -> dict[str, Any]:
+        """Optional inputs a Get op needs to return anything useful (SQS/SNS-style
+        `AttributeNames: ["All"]`)."""
+        inp = m.operation_model(op).input_shape
+        out: dict[str, Any] = {}
+        if inp is None:
+            return out
+        for name, sh in inp.members.items():
+            if name in inp.required_members or sh.type_name != "list":
+                continue
+            enum = getattr(sh.member, "enum", None) or []
+            if name in ("AttributeNames", "MessageAttributeNames") and "All" in enum:
+                out[name] = ["All"]
+        return out
 
     def _pick_list_member(self, out_shape, noun: str):
         cands = []
@@ -349,9 +380,12 @@ class Registry:
                 return f
         return None
 
-    def _map_fields(self, m, op: str, item_shape, res, strict: bool = False) -> dict[str, str] | None:
+    def _map_fields(
+        self, m, op: str, item_shape, res, strict: bool = False, partial: bool = False
+    ) -> dict[str, str] | None:
         """Map each required input of `op` to a list-item field ("$item" for scalar items).
-        Inputs named in the list op's own required inputs map to "$parent.<name>"."""
+        Inputs named in the list op's own required inputs map to "$parent.<name>".
+        partial=True (update ops): inputs that cannot be mapped are left to the user's form."""
         om = m.operation_model(op)
         req = list(om.input_shape.required_members) if om.input_shape else []
         fm: dict[str, str] = {}
@@ -363,9 +397,12 @@ class Registry:
             if r in res["listRequires"]:
                 fm[r] = f"$parent.{r}"
             elif item_shape.type_name != "structure":
-                if len([x for x in req if x not in res["listRequires"]]) == 1:
+                own = [x for x in req if x not in res["listRequires"]]
+                if len(own) == 1:
                     fm[r] = "$item"
-                else:
+                elif partial and "$item" not in fm.values() and r.lower().endswith(("url", "name", "id", "arn")):
+                    fm[r] = "$item"
+                elif not partial:
                     return None
             elif r in item_shape.members:
                 fm[r] = r
@@ -375,9 +412,15 @@ class Registry:
                 fm[r] = res["arnField"]
             elif strict:
                 return None
-            elif res.get("idField") and (r.lower().endswith(("name", "id", "identifier")) or r in res["_sing"]):
+            elif res.get("idField") and (
+                r in res["_sing"]
+                or (
+                    r.lower().endswith(("name", "id", "identifier"))
+                    and (not partial or r in ("Name", "Id") or any(r.startswith(x) for x in res["_sing"]))
+                )
+            ):
                 fm[r] = res["idField"]
-            else:
+            elif not partial:
                 return None
         # Optional inputs that name this resource exactly (e.g. EC2 DeleteKeyPair(KeyPairId)).
         if om.input_shape and item_shape.type_name == "structure":
