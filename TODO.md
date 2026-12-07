@@ -46,42 +46,24 @@
   start/stop/reboot, snapshots, delete with final snapshot), API Gateway (REST APIs, resources,
   methods: mock/HTTP/Lambda proxy, deploy stages).
 
-## In progress — E2E verification of the hand-built services
-Status of each service (all of them typecheck and build):
-- E2E passing: S3, EC2/VPC, IAM, DynamoDB, Lambda (lambda.spec.ts), KMS (security.spec.ts).
-- E2E written, failing, needs a fix and a rerun:
-  - SNS: after "Create subscription" the topic's Subscriptions table shows 0. Check whether
-    Subscribe succeeded (flashbar / backend.log) and whether ListSubscriptionsByTopic returns it;
-    the table may need a reload after the modal closes, or the queue must be picked by ARN.
-  - CloudWatch Logs: the stream page shows "Log events (0)" for events put via PutLogEvents.
-    Check GetLogEvents with startFromHead/no limit and range "All time" (stream view defaults
-    to range 0 = all time) against the emulator directly.
-  - SSM: the parameter page's Value is empty right after create. Check GetParameter's response
-    shape, and that the page waits for the load before rendering the value.
-  - SQS, Secrets Manager: these failed only from memory thrashing (page hung or browser
-    closed); earlier runs got through send/retrieve/edit. Just rerun them.
-- E2E written, never run yet: platform.spec.ts (CloudFormation, ECR, ECS, Step Functions,
-  EventBridge, Kinesis) and network-data.spec.ts (Route 53, RDS, API Gateway).
-  Emulator behaviour was checked via the API: CFN stacks reach CREATE_COMPLETE, SFN executions
-  succeed with Pass/Choice states and full history, RDS instances become available with an
-  endpoint, ECS validates launch-type compatibility.
+- Phase 3 verified: full E2E suite 33/33 green with --workers=1 (2.5 min) against the live
+  emulator, plus 29 backend unit tests and ruff. No test leftovers in the emulator.
+  Real bugs found and fixed by the runs: SNS/EventBridge -> SQS needs a queue policy (dialogs now
+  add it), ECS awsvpc services/tasks need subnets + security groups (dialogs now ask), KMS blobs
+  come back as text or base64, test IDs colliding with Tabs ids.
 
-## Exact next steps
-1. In frontend/: `export PATH=/mnt/data/cloud-console/.tools/node/bin:$PATH
-   PLAYWRIGHT_BROWSERS_PATH=/mnt/data/cloud-console/.tools/ms-playwright`
-2. Rerun one at a time: `npx playwright test e2e/messaging.spec.ts e2e/security.spec.ts
-   --workers=1 -g "SQS:"` (then "SNS:", "Secrets Manager", "SSM Parameter", "CloudWatch Logs").
-   Check `free -m` first; don't start if available memory is below ~600 MB.
-3. Fix SNS / Logs / SSM per the notes above; rebuild (`npx tsc -b && npx vite build`).
-4. Run platform.spec.ts and network-data.spec.ts the same way, one test at a time (-g name).
-5. After each run, check for leftovers named `cd-e2e-*` (killed runs skip their cleanup) and
-   delete only those, by exact name.
-6. Commit "Phase 3: E2E fixes", then run the whole suite once with --workers=1.
-7. Phase 4 (packaging, CI, docs), then Phase 5 (ask the user before installing the .deb).
+## On hold (user instruction, host was compromised)
+- Do NOT build release packages, install the .deb, create a repo or push anything until the
+  user confirms the system has been reinstalled.
 
-## Later
-- Phase 4: packaging (Docker, nfpm deb/rpm/apk, PKGBUILD, wheel, install.sh), CI, docs.
-- Phase 5: install from .deb on this host.
+## Next
+1. Phase 4 files only (no building, no publishing): Dockerfile (multi-arch), compose, nfpm
+   config (deb/rpm/apk), Arch PKGBUILD, systemd + OpenRC units, /etc/clouddeck config template,
+   install.sh, GitHub Actions (lint, unit, E2E, release), LICENSE (Apache-2.0), CHANGELOG,
+   CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, README with the disclaimer.
+2. After the reinstall is confirmed: build artifacts locally, then Phase 5 (.deb install;
+   ask first).
+
 
 ## Ideas (need user OK)
 - DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls
@@ -92,6 +74,5 @@ Status of each service (all of them typecheck and build):
 - Playwright browsers: `PLAYWRIGHT_BROWSERS_PATH=$PWD/.tools/ms-playwright`.
 - Vite dev mode is too slow on this host (CPU contention); serve the built frontend:
   `cd frontend && npx vite build` then `clouddeck serve` (host/port/allowed hosts via env).
-- The host has ~5.4 GB usable RAM (2.3 GB is reserved as huge pages) and runs other services:
-  run E2E with `--workers=1`, one spec at a time, or pages hang from memory thrashing.
+- Run E2E with `--workers=1`; check `free -m` first (earlier failures were memory thrashing).
 - E2E: `CLOUDDECK_E2E_URL=http://127.0.0.1:3000 npx playwright test` (from frontend/).

@@ -66,6 +66,8 @@ test("Lambda: create (new role), view/edit/deploy code, test invoke, configure, 
     await expect(page).toHaveURL(/\/s\/lambda$/, { timeout: 15_000 });
   } finally {
     await call(page, "lambda", "DeleteFunction", { FunctionName: fn }).catch(() => undefined);
+    // invoking the function made its log group
+    await call(page, "logs", "DeleteLogGroup", { logGroupName: `/aws/lambda/${fn}` }).catch(() => undefined);
     // the execution role the form created: "<fn>-role-xxxxxx"
     const roles = (await call(page, "iam", "ListRoles")).Roles.filter((r: { RoleName: string }) => r.RoleName.startsWith(`${fn}-role-`));
     for (const r of roles) {

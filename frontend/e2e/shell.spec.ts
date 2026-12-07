@@ -18,7 +18,8 @@ test("services menu filters and navigates", async ({ page }) => {
   if (shots) await page.screenshot({ path: `${shots}/services-menu.png` });
   await page.locator(".cd-mega-list a", { hasText: "SQS" }).first().click();
   await expect(page).toHaveURL(/\/s\/sqs$/);
-  await expect(page.getByRole("heading", { name: "Resource types" })).toBeVisible();
+  // SQS has hand-built pages: the menu lands on its queue list.
+  await expect(page.getByRole("heading", { name: "Queues", exact: true }).first()).toBeVisible();
 });
 
 test("global search finds a service", async ({ page }) => {

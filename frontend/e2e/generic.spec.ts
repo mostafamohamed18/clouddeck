@@ -51,15 +51,24 @@ test("generic layer: create and delete a VPC; optional nested sections start emp
   await expect(page.getByTestId("field-CidrBlock")).toContainText("Provide Cidr Block or Ipv4 Ipam Pool Id");
   expect(sent).toBe(false);
   await page.getByTestId("field-CidrBlock").locator("input").fill(cidr);
+  const created = page.waitForResponse((r) => r.url().includes("/api/invoke/ec2/CreateVpc"));
   await page.getByTestId("submit").click();
-  await expect(page).toHaveURL(/\/s\/ec2\/r\/Vpc\??$/);
-  const row = page.locator("tr", { hasText: cidr });
-  await expect(row).toBeVisible({ timeout: 15_000 });
-  const vpcId = (await row.getByTestId("row-link").innerText()).trim();
-  expect(vpcId).toMatch(/^vpc-/);
-  await row.getByTestId("row-link").click();
-  await page.getByTestId("detail-delete").click();
-  await page.getByTestId("delete-confirm-input").locator("input").fill(vpcId);
-  await page.getByTestId("confirm-delete").click();
-  await expect(page.locator("tr", { hasText: vpcId })).toHaveCount(0, { timeout: 15_000 });
+  const vpcId: string = (await (await created).json()).result?.Vpc?.VpcId ?? "";
+  try {
+    expect(vpcId).toMatch(/^vpc-/);
+    await expect(page).toHaveURL(/\/s\/ec2\/r\/Vpc\??$/);
+    const row = page.locator("tr", { hasText: vpcId });
+    await expect(row.first()).toBeVisible({ timeout: 15_000 });
+    await expect(row.first()).toContainText(cidr);
+    // EC2 has hand-built pages: the generic row link hands over to the VPC page.
+    await row.first().getByTestId("row-link").click();
+    await expect(page).toHaveURL(new RegExp(`/s/ec2/vpcs/${vpcId}$`));
+    await page.getByTestId("delete-vpc").click();
+    await page.getByTestId("delete-confirm-input").locator("input").fill(vpcId);
+    await page.getByTestId("confirm-delete").click();
+    await expect(page.locator("tr", { hasText: vpcId })).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    // a failed run must not leave its VPC behind (only this test uses this CIDR)
+    if (vpcId) await page.request.post("/api/invoke/ec2/DeleteVpc", { headers: { "x-clouddeck": "1" }, data: { params: { VpcId: vpcId } } }).catch(() => undefined);
+  }
 });
