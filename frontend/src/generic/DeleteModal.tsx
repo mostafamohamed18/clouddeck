@@ -15,6 +15,8 @@ export function DeleteModal({
   onCancel,
   onConfirm,
   warning,
+  verb = "Delete",
+  confirmPhrase,
 }: {
   visible: boolean;
   noun: string;
@@ -22,6 +24,10 @@ export function DeleteModal({
   onCancel: () => void;
   onConfirm: () => Promise<void>;
   warning?: string;
+  /** e.g. "Empty" */
+  verb?: string;
+  /** what the user must type; default: the item's name, or "delete" for several */
+  confirmPhrase?: string;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +39,7 @@ export function DeleteModal({
       setBusy(false);
     }
   }, [visible]);
-  const phrase = names.length === 1 ? names[0] : "delete";
+  const phrase = confirmPhrase ?? (names.length === 1 ? names[0] : "delete");
   const ok = text === phrase;
   const submit = async () => {
     if (!ok) return;
@@ -50,7 +56,7 @@ export function DeleteModal({
     <Modal
       visible={visible}
       onDismiss={() => !busy && onCancel()}
-      header={`Delete ${names.length === 1 ? noun.toLowerCase() : `${names.length} ${noun.toLowerCase()}s`}?`}
+      header={`${verb} ${names.length === 1 ? noun.toLowerCase() : `${names.length} ${noun.toLowerCase()}s`}?`}
       footer={
         <Box float="right">
           <SpaceBetween direction="horizontal" size="xs">
@@ -58,7 +64,7 @@ export function DeleteModal({
               Cancel
             </Button>
             <Button variant="primary" onClick={submit} disabled={!ok} loading={busy} data-testid="confirm-delete">
-              Delete
+              {verb}
             </Button>
           </SpaceBetween>
         </Box>
@@ -68,7 +74,7 @@ export function DeleteModal({
         <Box>
           {names.length === 1 ? (
             <>
-              Permanently delete <b>{names[0]}</b>? You can't undo this action.
+              {verb === "Delete" ? "Permanently delete" : verb} <b>{names[0]}</b>? You can't undo this action.
             </>
           ) : (
             <>
@@ -83,7 +89,7 @@ export function DeleteModal({
           )}
         </Box>
         {warning && <Alert type="warning">{warning}</Alert>}
-        <FormField label={<>To confirm deletion, type <i>{phrase}</i> in the field.</>}>
+        <FormField label={<>To confirm, type <i>{phrase}</i> in the field.</>}>
           <Input
             value={text}
             placeholder={phrase}

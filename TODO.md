@@ -18,6 +18,12 @@
   resources + name rules); errors shown next to submit, in the sticky flashbar, scrolled into view;
   options the emulator answered 501 for are learned (state dir feature-gaps.json) and marked purple.
 
+- Phase 3 / S3: bucket list (create with versioning+tags, empty, delete), object browser
+  (folders, breadcrumbs, upload files/folders incl. drag-and-drop, create folder, download,
+  copy S3 URI, recursive delete), Properties (versioning, default encryption, tags),
+  Permissions (Block Public Access, bucket policy), object page (overview, metadata, tags).
+  Backend plugin: /api/plugins/s3/{upload,download,delete-prefix}; Backend.run() retry helper.
+
 ## In progress
 - Phase 2 CHECKPOINT — user testing at http://<host>:3000.
 

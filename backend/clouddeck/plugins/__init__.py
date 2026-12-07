@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import importlib
 
-PLUGINS: list[str] = []
+PLUGINS: list[str] = ["s3"]
 
 
 def register_plugins(app, state) -> None:

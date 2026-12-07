@@ -35,14 +35,24 @@ export function setApiContext(endpoint: string, region: string) {
   ctx.region = region;
 }
 
+/** URL for a plain link (e.g. a download): endpoint/region go in the query, as links can't send headers. */
+export function linkUrl(path: string, params: Record<string, string>): string {
+  const q = new URLSearchParams(params);
+  if (ctx.endpoint) q.set("endpoint", ctx.endpoint);
+  if (ctx.region) q.set("region", ctx.region);
+  return `${path}?${q}`;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { "X-CloudDeck": "1" };
   if (ctx.endpoint) headers["X-CloudDeck-Endpoint"] = ctx.endpoint;
   if (ctx.region) headers["X-CloudDeck-Region"] = ctx.region;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin" });
+    const payload = body === undefined ? undefined : form ? body : JSON.stringify(body);
+    res = await fetch(path, { method, headers, body: payload, credentials: "same-origin" });
   } catch (e) {
     throw new ApiError({ code: "NetworkError", message: `CloudDeck server unreachable: ${e}`, http: 0, unreachable: true });
   }
@@ -66,6 +76,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+  /** multipart upload (FormData) */
+  upload: <T>(path: string, form: FormData) => request<T>("POST", path, form),
   invoke: async <T = Record<string, unknown>>(
     service: string,
     op: string,

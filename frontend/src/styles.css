@@ -557,3 +557,30 @@ body {
   font-weight: 600;
   vertical-align: middle;
 }
+
+/* S3 object browser drop target */
+.cd-dropzone {
+  border-radius: 16px;
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.1s;
+}
+.cd-dropzone-active {
+  outline-color: #0972d3;
+  background: rgba(9, 114, 211, 0.06);
+}
+.cd-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 420px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f4f4f4;
+  font-family: Monaco, Menlo, Consolas, "Courier New", monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cd-dark .cd-pre {
+  background: #0f141a;
+}

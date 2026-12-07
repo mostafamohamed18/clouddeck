@@ -168,9 +168,14 @@ class Backend:
         max_items: int | None = None,
     ) -> Any:
         """Invoke an operation; on auth/TLS failure reload creds and retry once."""
+        return self.run(lambda: self._call(service, operation, params, region, paginate, max_items))
+
+    def run(self, fn):
+        """Run fn() (which uses self.client); on auth/TLS failure reload CA/credentials and retry once.
+        The emulator regenerates both on every restart, so this keeps long-running sessions working."""
         for attempt in (0, 1):
             try:
-                return self._call(service, operation, params, region, paginate, max_items)
+                return fn()
             except (SSLError, ssl.SSLError) as e:
                 if attempt:
                     raise

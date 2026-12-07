@@ -132,6 +132,20 @@ class State:
         self.registry.mark(backend.cfg.name, service, op, "supported")
         return jsonable(result)
 
+    # ------------------------------------------------------------ request context
+    def ctx(self, req: Request) -> tuple[Backend, str]:
+        """Endpoint + region for a request: X-CloudDeck-* headers, or query parameters
+        (for plain links such as downloads, which cannot carry headers)."""
+        name = req.headers.get("x-clouddeck-endpoint") or req.query_params.get("endpoint") or None
+        try:
+            b = self.backends.get(name)
+        except KeyError:
+            raise ApiError(400, "UnknownEndpoint", f"unknown endpoint {name!r}") from None
+        region = req.headers.get("x-clouddeck-region") or req.query_params.get("region") or b.region
+        if region not in self.registry.regions() and not region.replace("-", "").isalnum():
+            raise ApiError(400, "BadRegion", f"invalid region {region!r}")
+        return b, region
+
     # ------------------------------------------------------------ key resources
     def key_resources(self, backend: Backend, region: str, max_age: float = 30.0) -> list[dict]:
         ck = (backend.cfg.name, region)
@@ -235,16 +249,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     api = APIRouter(prefix="/api")
 
-    def ctx(req: Request) -> tuple[Backend, str]:
-        name = req.headers.get("x-clouddeck-endpoint") or None
-        try:
-            b = st.backends.get(name)
-        except KeyError:
-            raise ApiError(400, "UnknownEndpoint", f"unknown endpoint {name!r}") from None
-        region = req.headers.get("x-clouddeck-region") or b.region
-        if region not in st.registry.regions() and not region.replace("-", "").isalnum():
-            raise ApiError(400, "BadRegion", f"invalid region {region!r}")
-        return b, region
+    ctx = st.ctx
 
     @api.post("/auth/login")
     def login(req: Request, body: dict = Body(...)):
