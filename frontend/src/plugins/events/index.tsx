@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@cloudscape-design/components/box";
+import Checkbox from "@cloudscape-design/components/checkbox";
 import Button from "@cloudscape-design/components/button";
 import Container from "@cloudscape-design/components/container";
 import FormField from "@cloudscape-design/components/form-field";
@@ -23,6 +24,7 @@ import { useLoader } from "../../generic/hooks";
 import { useApp } from "../../state";
 import { registerPlugin } from "../index";
 import { FormPage, KV, ListPage, Page, Section, crumbs, useRunner, type Service } from "../kit";
+import { allowQueueSend } from "../kit/sqsPolicy";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const B = "/s/events";
@@ -134,9 +136,11 @@ function CreateRule() {
   );
 }
 
-function TargetModal({ bus, rule, onClose }: { bus: string; rule: string; onClose: (changed: boolean) => void }) {
+function TargetModal({ bus, rule, ruleArn, onClose }: { bus: string; rule: string; ruleArn?: string; onClose: (changed: boolean) => void }) {
   const { run, busy } = useRunner();
   const [arn, setArn] = useState("");
+  const [allow, setAllow] = useState(true);
+  const isQueue = arn.startsWith("arn:aws:sqs:");
   const [id, setId] = useState(`target-${Math.random().toString(36).slice(2, 8)}`);
   const choices = useLoader(async () => {
     const [q, f, t, s] = await Promise.all([
@@ -152,7 +156,7 @@ function TargetModal({ bus, rule, onClose }: { bus: string; rule: string; onClos
       visible
       header="Add target"
       onDismiss={() => onClose(false)}
-      footer={<Box float="right"><SpaceBetween direction="horizontal" size="xs"><Button variant="link" onClick={() => onClose(false)}>Cancel</Button><Button variant="primary" disabled={!arn.startsWith("arn:") || !id} loading={!!busy} data-testid="confirm-target" onClick={() => run("t", async () => { const r = await ev("PutTargets", { Rule: rule, EventBusName: bus, Targets: [{ Id: id, Arn: arn }] }); if (r.FailedEntryCount) throw { code: r.FailedEntries[0].ErrorCode, message: r.FailedEntries[0].ErrorMessage }; return "Added the target."; }).then((ok) => ok && onClose(true))}>Add</Button></SpaceBetween></Box>}
+      footer={<Box float="right"><SpaceBetween direction="horizontal" size="xs"><Button variant="link" onClick={() => onClose(false)}>Cancel</Button><Button variant="primary" disabled={!arn.startsWith("arn:") || !id} loading={!!busy} data-testid="confirm-target" onClick={() => run("t", async () => { if (isQueue && allow && ruleArn) await allowQueueSend(arn, "events.amazonaws.com", ruleArn); const r = await ev("PutTargets", { Rule: rule, EventBusName: bus, Targets: [{ Id: id, Arn: arn }] }); if (r.FailedEntryCount) throw { code: r.FailedEntries[0].ErrorCode, message: r.FailedEntries[0].ErrorMessage }; return "Added the target."; }).then((ok) => ok && onClose(true))}>Add</Button></SpaceBetween></Box>}
     >
       <SpaceBetween size="m">
         <FormField label="Target">
@@ -160,6 +164,11 @@ function TargetModal({ bus, rule, onClose }: { bus: string; rule: string; onClos
         </FormField>
         <FormField label="Or a target ARN"><Input value={arn} onChange={(e) => setArn(e.detail.value.trim())} /></FormField>
         <FormField label="Target ID"><Input value={id} onChange={(e) => setId(e.detail.value)} /></FormField>
+        {isQueue && (
+          <Checkbox checked={allow} onChange={(e) => setAllow(e.detail.checked)} description="Adds a statement to the queue's access policy. Without it the queue rejects the rule's events." data-testid="allow-send">
+            Allow this rule to send events to the queue
+          </Checkbox>
+        )}
       </SpaceBetween>
     </Modal>
   );
@@ -210,7 +219,7 @@ function RuleDetail() {
           ]}
         />
       </SpaceBetween>
-      {add && <TargetModal bus={bus} rule={name} onClose={(c) => (setAdd(false), c && t.reload())} />}
+      {add && <TargetModal bus={bus} rule={name} ruleArn={d.Arn} onClose={(c) => (setAdd(false), c && t.reload())} />}
       {del && <DeleteModal visible noun="Rule" names={[name]} warning="Its targets are removed first." onCancel={() => setDel(false)} onConfirm={async () => { await deleteRule(bus, name); flash({ type: "success", content: `Deleted rule ${name}.` }); nav(`${B}?bus=${encodeURIComponent(bus)}`); }} />}
     </Page>
   );

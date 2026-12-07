@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
 import Box from "@cloudscape-design/components/box";
+import Checkbox from "@cloudscape-design/components/checkbox";
 import Button from "@cloudscape-design/components/button";
 import Container from "@cloudscape-design/components/container";
 import FormField from "@cloudscape-design/components/form-field";
@@ -23,6 +24,7 @@ import { useApp } from "../../state";
 import { registerPlugin } from "../index";
 import { FormPage, KV, ListPage, Page, Section, crumbs, useRunner, type Service } from "../kit";
 import { Tags } from "../kit/TagsTable";
+import { allowQueueSend } from "../kit/sqsPolicy";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const B = "/s/sns";
@@ -123,6 +125,7 @@ function SubscribeModal({ topic, onClose }: { topic: string; onClose: (changed: 
   const { run, busy } = useRunner();
   const [proto, setProto] = useState("sqs");
   const [endpoint, setEndpoint] = useState("");
+  const [allow, setAllow] = useState(true);
   const { data: queues } = useLoader(
     () =>
       api
@@ -148,7 +151,13 @@ function SubscribeModal({ topic, onClose }: { topic: string; onClose: (changed: 
               disabled={!endpoint}
               loading={!!busy}
               data-testid="confirm-subscribe"
-              onClick={() => run("s", async () => (await sns("Subscribe", { TopicArn: topic, Protocol: proto, Endpoint: endpoint, ReturnSubscriptionArn: true }), "Created the subscription.")).then((ok) => ok && onClose(true))}
+              onClick={() =>
+                run("s", async () => {
+                  if (proto === "sqs" && allow) await allowQueueSend(endpoint, "sns.amazonaws.com", topic);
+                  await sns("Subscribe", { TopicArn: topic, Protocol: proto, Endpoint: endpoint, ReturnSubscriptionArn: true });
+                  return proto === "sqs" && allow ? "Created the subscription and allowed the topic to send to the queue." : "Created the subscription.";
+                }).then((ok) => ok && onClose(true))
+              }
             >
               Create subscription
             </Button>
@@ -168,6 +177,11 @@ function SubscribeModal({ topic, onClose }: { topic: string; onClose: (changed: 
           <FormField label="Endpoint">
             <Input value={endpoint} onChange={(e) => setEndpoint(e.detail.value.trim())} placeholder={p[2]} />
           </FormField>
+        )}
+        {proto === "sqs" && (
+          <Checkbox checked={allow} onChange={(e) => setAllow(e.detail.checked)} description="Adds a statement to the queue's access policy. Without it the queue rejects the topic's messages." data-testid="allow-send">
+            Allow this topic to send messages to the queue
+          </Checkbox>
         )}
       </SpaceBetween>
     </Modal>
