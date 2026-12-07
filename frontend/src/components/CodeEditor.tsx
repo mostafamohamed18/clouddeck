@@ -70,7 +70,10 @@ export function CodeEditor({
       loading={loading}
       value={value}
       language={language}
-      onDelayedChange={(e) => onChange?.(e.detail.value)}
+      // Report every change at once (not the batched onDelayedChange): a quick "Save" right
+      // after typing must see the latest text. The parent stores exactly what it is given,
+      // so feeding it back as `value` does not move the cursor.
+      onChange={(e) => onChange?.(e.detail.value)}
       preferences={prefs}
       onPreferencesChange={(e) => setPrefs(e.detail)}
       i18nStrings={i18n}
