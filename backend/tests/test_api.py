@@ -16,19 +16,27 @@ def client(monkeypatch, tmp_path):
     def fake_call(self, service, op, params, region=None, paginate=False, max_items=None):
         calls.append((service, op, params, region))
         if op == "ListFleets":
-            raise ClientError({"Error": {"Code": "NotImplemented", "Message": "nope"},
-                               "ResponseMetadata": {"HTTPStatusCode": 501}}, op)
+            raise ClientError(
+                {"Error": {"Code": "NotImplemented", "Message": "nope"}, "ResponseMetadata": {"HTTPStatusCode": 501}},
+                op,
+            )
         if op == "GetQueueUrl":
-            raise ClientError({"Error": {"Code": "QueueDoesNotExist", "Message": "missing"},
-                               "ResponseMetadata": {"HTTPStatusCode": 400}}, op)
+            raise ClientError(
+                {
+                    "Error": {"Code": "QueueDoesNotExist", "Message": "missing"},
+                    "ResponseMetadata": {"HTTPStatusCode": 400},
+                },
+                op,
+            )
         return {"Buckets": [{"Name": "b1"}], "ResponseMetadata": {}}
 
     monkeypatch.setattr(Backend, "call", fake_call)
     monkeypatch.setattr(Backend, "reload", lambda self: setattr(self, "creds", None) or None)
 
     def make(env=None):
-        s = load_settings({}, env={"CLOUDDECK_ENDPOINT": "http://127.0.0.1:1", **(env or {})},
-                          config_file=str(tmp_path / "none.toml"))
+        s = load_settings(
+            {}, env={"CLOUDDECK_ENDPOINT": "http://127.0.0.1:1", **(env or {})}, config_file=str(tmp_path / "none.toml")
+        )
         return TestClient(create_app(s), base_url="http://127.0.0.1"), calls
 
     return make
@@ -81,6 +89,7 @@ def test_untrusted_host_rejected(client):
 
 def test_auth(client):
     import bcrypt
+
     h = bcrypt.hashpw(b"pw", bcrypt.gensalt(4)).decode()
     c, _ = client({"CLOUDDECK_AUTH": f"me:{h}"})
     assert c.get("/api/services").status_code == 401
