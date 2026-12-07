@@ -43,3 +43,12 @@ def test_identifier_is_first_column():
     for svc, rid in (("ec2", "Vpc"), ("ec2", "Subnet"), ("lambda", "Function"), ("iam", "Role")):
         r = res(svc, rid)
         assert r["columns"][0] == r["idField"], (svc, rid, r["columns"])
+
+
+def test_one_of_constraints_exposed():
+    s = R.input_shape("ec2", "CreateVpc")
+    assert ["CidrBlock", "Ipv4IpamPoolId"] in s["constraints"]["oneOf"]
+    members = s["shapes"][s["root"]]["members"]
+    for group in s["constraints"]["oneOf"]:
+        assert all(m in members for m in group)
+    assert R.input_shape("sqs", "CreateQueue")["constraints"] == {}

@@ -117,6 +117,11 @@ class Registry:
             data = json.loads(ires.files("clouddeck").joinpath("data/services.json").read_text())
         self.meta = {k: v for k, v in data.items() if k != "services"}
         self.probed: dict[str, dict] = data.get("services", {})
+        self.constraints: dict[str, dict] = {
+            k: v
+            for k, v in json.loads(ires.files("clouddeck").joinpath("data/constraints.json").read_text()).items()
+            if not k.startswith("_")
+        }
         self.available = set(self._session.get_available_services())
         self._runtime: dict[tuple[str, str, str], str] = {}  # (endpoint, svc, op) -> status
         self._lock = threading.Lock()
@@ -444,6 +449,7 @@ class Registry:
             "shapes": shapes,
             "doc": clean_doc(om.documentation, 800),
             "read": is_read_op(op),
+            "constraints": self.constraints.get(f"{service}.{op}", {}),
         }
 
     def _ser(self, sh, shapes: dict) -> str:

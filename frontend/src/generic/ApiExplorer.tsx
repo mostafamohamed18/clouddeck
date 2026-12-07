@@ -19,7 +19,7 @@ import { PageLayout } from "../shell/Layout";
 import { useApp } from "../state";
 import { useService, useShape } from "./hooks";
 import { OperationForm } from "./OperationForm";
-import { clean, validate, type Errors } from "./ShapeForm";
+import { clean, fieldErrorsFromServer, validate, validateConstraints, type Errors } from "./ShapeForm";
 import { ServiceNav } from "./ServiceNav";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -67,7 +67,7 @@ export default function ApiExplorer() {
     if (!op || !shape) return;
     const body = clean(value);
     if (shape.root) {
-      const errs = validate(shape.shapes, shape.root, body);
+      const errs = { ...validateConstraints(shape, body), ...validate(shape.shapes, shape.root, body) };
       setErrors(errs);
       if (Object.keys(errs).length) return;
     }
@@ -78,6 +78,7 @@ export default function ApiExplorer() {
       setResult({ ok: true, data, ms: Math.round(performance.now() - t0) });
     } catch (e) {
       setResult({ ok: false, data: e, ms: Math.round(performance.now() - t0) });
+      setErrors(fieldErrorsFromServer(shape, e));
     } finally {
       setBusy(false);
     }

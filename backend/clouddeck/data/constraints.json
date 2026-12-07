@@ -1,0 +1,5 @@
+{
+  "_comment": "Input rules the API models don't express. oneOf: at least one member of each group must be set.",
+  "ec2.CreateVpc": { "oneOf": [["CidrBlock", "Ipv4IpamPoolId"]] },
+  "ec2.CreateSubnet": { "oneOf": [["CidrBlock", "Ipv4IpamPoolId", "Ipv6CidrBlock", "Ipv6IpamPoolId"]] }
+}

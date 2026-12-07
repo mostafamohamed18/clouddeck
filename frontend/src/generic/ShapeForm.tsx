@@ -13,7 +13,7 @@ import Select from "@cloudscape-design/components/select";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Textarea from "@cloudscape-design/components/textarea";
 import Toggle from "@cloudscape-design/components/toggle";
-import type { ShapeDef } from "../api";
+import type { InputShape, ShapeDef } from "../api";
 import { humanize } from "../util";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -72,6 +72,32 @@ export function validate(shapes: Shapes, name: string, v: V, path = "", depth = 
   } else if ((s.type === "integer" || s.type === "long") && typeof v === "number") {
     if (s.min !== undefined && v < s.min) errs[path] = `Minimum ${s.min}`;
     else if (s.max !== undefined && v > s.max) errs[path] = `Maximum ${s.max}`;
+  }
+  return errs;
+}
+
+/** Rules from the shape's constraints (e.g. CreateVpc needs CidrBlock or Ipv4IpamPoolId). */
+export function validateConstraints(shape: InputShape, v: Record<string, V>): Errors {
+  const errs: Errors = {};
+  for (const group of shape.constraints?.oneOf ?? []) {
+    if (group.every((m) => isEmpty(v?.[m]))) {
+      const msg = `Provide ${group.map(humanize).join(" or ")}`;
+      for (const m of group) errs[m] = msg;
+    }
+  }
+  return errs;
+}
+
+/** Highlight top-level fields a server error names, e.g. "Either 'cidrBlock' or ...". */
+export function fieldErrorsFromServer(shape: InputShape | null, err: unknown): Errors {
+  const msg = (err as { message?: string })?.message ?? "";
+  const http = (err as { http?: number })?.http ?? 0;
+  if (!shape?.root || !msg || http < 400 || http >= 500) return {};
+  const errs: Errors = {};
+  for (const m of Object.keys(shape.shapes[shape.root].members ?? {})) {
+    // Only distinctive names (camelCase / long) to avoid matching ordinary words like "name".
+    if (m.length < 6 && !/[a-z][A-Z]/.test(m)) continue;
+    if (new RegExp(`\\b${m}\\b`, "i").test(msg)) errs[m] = msg;
   }
   return errs;
 }
@@ -339,10 +365,16 @@ function MapField(p: FieldProps & { def: ShapeDef; deep: boolean }) {
 }
 
 // ------------------------------------------------------------------ structure
-function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hidden?: string[]; optionalParent?: string }) {
+function StructureFields(
+  p: FieldProps & { top?: boolean; locked?: string[]; hidden?: string[]; optionalParent?: string; oneOf?: string[][] },
+) {
   const s = p.shapes[p.shape];
   const members = Object.entries(s?.members ?? {}).filter(([m]) => !(p.hidden ?? []).includes(m));
-  const req = new Set(s?.required ?? []);
+  const oneOfLabel: Record<string, string> = {};
+  for (const g of p.top ? (p.oneOf ?? []) : []) for (const m of g) oneOfLabel[m] = `One of ${g.map(humanize).join(" or ")} is required`;
+  // "one of" members are shown with the required ones.
+  const req = new Set([...(s?.required ?? []), ...Object.keys(oneOfLabel)]);
+  const trulyRequired = new Set(s?.required ?? []);
   const required = members.filter(([m]) => req.has(m));
   const optional = members.filter(([m]) => !req.has(m));
   const v = (p.value ?? {}) as Record<string, V>;
@@ -384,7 +416,10 @@ function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hid
         label={humanize(m)}
         info={undefined}
         description={shortDoc(def.doc)}
-        constraintText={req.has(m) ? (p.optionalParent ? `Required if ${p.optionalParent} is configured` : undefined) : "Optional"}
+        constraintText={
+          oneOfLabel[m] ??
+          (req.has(m) ? (p.optionalParent ? `Required if ${p.optionalParent} is configured` : undefined) : "Optional")
+        }
         errorText={p.errors[path]}
         stretch={["structure", "list", "map"].includes(p.shapes[def.shape]?.type)}
         data-testid={`field-${path}`}
@@ -395,7 +430,7 @@ function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hid
           name={m}
           path={path}
           sensitive={def.sensitive}
-          required={req.has(m)}
+          required={trulyRequired.has(m)}
           disabled={p.disabled || (p.locked ?? []).includes(m)}
           value={v[m]}
           onChange={(x) => p.onChange({ ...v, [m]: x })}
@@ -425,6 +460,7 @@ export function ShapeForm({
   errors = {},
   locked,
   hidden,
+  oneOf,
 }: {
   shapes: Shapes;
   root: string;
@@ -433,6 +469,7 @@ export function ShapeForm({
   errors?: Errors;
   locked?: string[];
   hidden?: string[];
+  oneOf?: string[][];
 }) {
   return (
     <StructureFields
@@ -448,6 +485,7 @@ export function ShapeForm({
       top
       locked={locked}
       hidden={hidden}
+      oneOf={oneOf}
     />
   );
 }

@@ -47,7 +47,16 @@ export function OperationForm({
         }}
       />
       {mode === "form" ? (
-        <ShapeForm shapes={shape.shapes} root={shape.root} value={value} onChange={onChange} errors={errors} locked={locked} hidden={hidden} />
+        <ShapeForm
+          shapes={shape.shapes}
+          root={shape.root}
+          value={value}
+          onChange={onChange}
+          errors={errors}
+          locked={locked}
+          hidden={hidden}
+          oneOf={shape.constraints?.oneOf}
+        />
       ) : (
         <SpaceBetween size="xs">
           <CodeEditor

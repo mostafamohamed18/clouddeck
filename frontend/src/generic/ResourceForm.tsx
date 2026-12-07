@@ -13,7 +13,7 @@ import { useApp } from "../state";
 import { fromQuery, paramsFor, parentFrom, refLabel, toQuery } from "../util";
 import { useService, useShape } from "./hooks";
 import { OperationForm } from "./OperationForm";
-import { clean, validate, type Errors } from "./ShapeForm";
+import { clean, fieldErrorsFromServer, validate, validateConstraints, type Errors } from "./ShapeForm";
 import { ServiceNav } from "./ServiceNav";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -75,7 +75,7 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
   const submit = async () => {
     if (!shape?.root || !op) return;
     const body = clean(value);
-    const errs = validate(shape.shapes, shape.root, body);
+    const errs = { ...validateConstraints(shape, body), ...validate(shape.shapes, shape.root, body) };
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -86,6 +86,7 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
       nav(mode === "create" ? listHref : `/s/${svc.name}/r/${r.id}/item${loc.search}`);
     } catch (e) {
       setSubmitErr(e);
+      setErrors(fieldErrorsFromServer(shape, e));
     } finally {
       setBusy(false);
     }

@@ -169,4 +169,6 @@ export interface InputShape {
   shapes: Record<string, ShapeDef>;
   doc: string;
   read: boolean;
+  /** rules the API model can't express; oneOf: at least one member per group */
+  constraints?: { oneOf?: string[][] };
 }
