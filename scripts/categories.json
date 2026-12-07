@@ -1,0 +1,20 @@
+{
+ "Compute": ["ec2","lambda","lightsail","batch","elasticbeanstalk","serverlessrepo","outposts","imagebuilder","autoscaling","application-autoscaling","compute-optimizer","ec2-instance-connect"],
+ "Containers": ["ecs","ecr","ecr-public","eks","apprunner"],
+ "Storage": ["s3","s3control","s3tables","s3vectors","efs","fsx","glacier","backup","storagegateway","datasync","ebs","drs"],
+ "Database": ["dynamodb","dynamodbstreams","rds","rds-data","elasticache","neptune","neptunedata","docdb","docdb-elastic","memorydb","keyspaces","timestream-query","timestream-write","redshift","redshift-data","redshift-serverless","dax","dsql","qldb"],
+ "Networking & Content Delivery": ["vpc-lattice","cloudfront","route53","route53domains","route53resolver","apigateway","apigatewayv2","apigatewaymanagementapi","directconnect","globalaccelerator","elb","elbv2","servicediscovery","appmesh","networkmanager","network-firewall"],
+ "Developer Tools": ["codecommit","codebuild","codedeploy","codepipeline","codeartifact","cloud9","xray","codestar-connections","codeconnections"],
+ "Management & Governance": ["cloudwatch","logs","cloudformation","cloudtrail","config","ssm","organizations","servicecatalog","resource-groups","resourcegroupstaggingapi","health","support","trustedadvisor","controltower","account","service-quotas","oam","synthetics","grafana","amp","scheduler","appconfig","appconfigdata","license-manager"],
+ "Security, Identity & Compliance": ["iam","sts","kms","secretsmanager","acm","acm-pca","cognito-idp","cognito-identity","cognito-sync","guardduty","inspector2","macie2","securityhub","shield","waf","wafv2","waf-regional","sso","sso-admin","identitystore","ram","detective","fms","verifiedpermissions","cloudhsmv2","ds","accessanalyzer"],
+ "Analytics": ["athena","emr","emr-serverless","emr-containers","glue","kinesis","firehose","kinesisanalytics","kinesisanalyticsv2","kinesisvideo","opensearch","es","opensearchserverless","quicksight","lakeformation","msk","kafka","kafkaconnect","datazone","cloudsearch","cloudsearchdomain"],
+ "Application Integration": ["sqs","sns","events","stepfunctions","mq","swf","appflow","pipes","mwaa","appsync"],
+ "Machine Learning": ["sagemaker","sagemaker-runtime","bedrock","bedrock-runtime","bedrock-agent","bedrock-agent-runtime","comprehend","rekognition","textract","translate","transcribe","polly","lex-models","lexv2-models","lexv2-runtime","personalize","forecast","kendra"],
+ "Business Applications": ["ses","sesv2","pinpoint","connect","chime","workmail"],
+ "Media Services": ["mediaconvert","medialive","mediapackage","mediastore","elastictranscoder","ivs"],
+ "Internet of Things": ["iot","iot-data","iotanalytics","iotevents","greengrass","greengrassv2","iotsitewise"],
+ "Cloud Financial Management": ["ce","budgets","cur","pricing","billingconductor"],
+ "Migration & Transfer": ["dms","transfer","mgn","snowball","migrationhub-config"],
+ "End User Computing": ["workspaces","appstream"],
+ "Front-end Web & Mobile": ["amplify","location","devicefarm"]
+}
