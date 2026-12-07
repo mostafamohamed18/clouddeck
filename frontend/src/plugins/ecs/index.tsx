@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Box from "@cloudscape-design/components/box";
+import Multiselect from "@cloudscape-design/components/multiselect";
+import Toggle from "@cloudscape-design/components/toggle";
 import Button from "@cloudscape-design/components/button";
 import Container from "@cloudscape-design/components/container";
 import FormField from "@cloudscape-design/components/form-field";
@@ -99,6 +101,51 @@ function useTaskDefinitions() {
   return useLoader(() => api.invoke<any>("ecs", "ListTaskDefinitions", { status: "ACTIVE", sort: "DESC" }, { paginate: true, maxItems: 1000 }).then((r) => (r.taskDefinitionArns ?? []) as string[]), []);
 }
 
+interface Net {
+  subnets: string[];
+  groups: string[];
+  publicIp: boolean;
+}
+
+/** Whether a task definition uses awsvpc networking (then tasks need subnets + security groups). */
+function useNetworkMode(td: string) {
+  return useLoader(() => (td ? ecs("DescribeTaskDefinition", { taskDefinition: td }).then((r) => r.taskDefinition?.networkMode as string) : Promise.resolve("")), [td]);
+}
+
+/** Subnets and security groups for awsvpc tasks; starts with the default VPC's subnets and group. */
+function NetworkFields({ net, setNet }: { net: Net | null; setNet: (n: Net) => void }) {
+  const opts = useLoader(async () => {
+    const [vpcs, subnets, groups] = await Promise.all([
+      api.invoke<any>("ec2", "DescribeVpcs", {}).then((r) => r.Vpcs ?? []),
+      api.invoke<any>("ec2", "DescribeSubnets", {}, { paginate: true }).then((r) => r.Subnets ?? []),
+      api.invoke<any>("ec2", "DescribeSecurityGroups", {}, { paginate: true }).then((r) => r.SecurityGroups ?? []),
+    ]);
+    const def = vpcs.find((v: any) => v.IsDefault)?.VpcId;
+    if (!net) setNet({ subnets: subnets.filter((x: any) => x.VpcId === def).map((x: any) => x.SubnetId), groups: groups.filter((g: any) => g.VpcId === def && g.GroupName === "default").map((g: any) => g.GroupId), publicIp: false });
+    return { subnets, groups };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const n = net ?? { subnets: [], groups: [], publicIp: false };
+  const so: { value: string; label: string; description: string }[] = (opts.data?.subnets ?? []).map((x: any) => ({ value: x.SubnetId, label: x.SubnetId, description: `${x.VpcId} · ${x.CidrBlock} · ${x.AvailabilityZone}` }));
+  const go: { value: string; label: string; description: string }[] = (opts.data?.groups ?? []).map((g: any) => ({ value: g.GroupId, label: `${g.GroupId} (${g.GroupName})`, description: g.VpcId }));
+  return (
+    <SpaceBetween size="m">
+      <Box variant="awsui-key-label">Networking (the task definition uses awsvpc)</Box>
+      {opts.error ? <ErrorAlert error={opts.error} /> : null}
+      <FormField label="Subnets" errorText={net && !n.subnets.length ? "Choose at least one subnet." : undefined}>
+        <Multiselect selectedOptions={so.filter((o) => n.subnets.includes(o.value))} onChange={(e) => setNet({ ...n, subnets: e.detail.selectedOptions.map((o) => o.value!) })} options={so} statusType={opts.loading ? "loading" : "finished"} placeholder="Choose subnets" data-testid="pick-subnets" />
+      </FormField>
+      <FormField label="Security groups">
+        <Multiselect selectedOptions={go.filter((o) => n.groups.includes(o.value))} onChange={(e) => setNet({ ...n, groups: e.detail.selectedOptions.map((o) => o.value!) })} options={go} statusType={opts.loading ? "loading" : "finished"} placeholder="Choose security groups" />
+      </FormField>
+      <Toggle checked={n.publicIp} onChange={(e) => setNet({ ...n, publicIp: e.detail.checked })}>Assign public IP</Toggle>
+    </SpaceBetween>
+  );
+}
+
+const netParams = (mode: string | null | undefined, net: Net | null) =>
+  mode === "awsvpc" && net ? { networkConfiguration: { awsvpcConfiguration: { subnets: net.subnets, securityGroups: net.groups, assignPublicIp: net.publicIp ? "ENABLED" : "DISABLED" } } } : {};
+
 function ServiceModal({ cluster, onClose }: { cluster: string; onClose: (changed: boolean) => void }) {
   const { run, busy } = useRunner();
   const tds = useTaskDefinitions();
@@ -106,6 +153,9 @@ function ServiceModal({ cluster, onClose }: { cluster: string; onClose: (changed
   const [td, setTd] = useState("");
   const [count, setCount] = useState("1");
   const [launch, setLaunch] = useState("FARGATE");
+  const [net, setNet] = useState<Net | null>(null);
+  const mode = useNetworkMode(td);
+  const needNet = mode.data === "awsvpc";
   return (
     <Modal
       visible
@@ -117,10 +167,10 @@ function ServiceModal({ cluster, onClose }: { cluster: string; onClose: (changed
             <Button variant="link" onClick={() => onClose(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={!/^[a-zA-Z0-9_-]{1,255}$/.test(name) || !td || !(Number(count) >= 0)}
+              disabled={!/^[a-zA-Z0-9_-]{1,255}$/.test(name) || !td || !(Number(count) >= 0) || (needNet && !net?.subnets.length)}
               loading={!!busy}
               data-testid="confirm-service"
-              onClick={() => run("s", async () => (await ecs("CreateService", { cluster, serviceName: name, taskDefinition: td, desiredCount: Number(count), launchType: launch }), `Created service ${name}.`)).then((ok) => ok && onClose(true))}
+              onClick={() => run("s", async () => (await ecs("CreateService", { cluster, serviceName: name, taskDefinition: td, desiredCount: Number(count), launchType: launch, ...netParams(mode.data, net) }), `Created service ${name}.`)).then((ok) => ok && onClose(true))}
             >
               Create
             </Button>
@@ -141,6 +191,7 @@ function ServiceModal({ cluster, onClose }: { cluster: string; onClose: (changed
         <FormField label="Desired tasks">
           <Input type="number" value={count} onChange={(e) => setCount(e.detail.value)} />
         </FormField>
+        {needNet && <NetworkFields net={net} setNet={setNet} />}
       </SpaceBetween>
     </Modal>
   );
@@ -196,6 +247,8 @@ function Services({ cluster }: { cluster: string }) {
 function Tasks({ cluster }: { cluster: string }) {
   const { run } = useRunner();
   const [runTd, setRunTd] = useState<string | null>(null);
+  const [net, setNet] = useState<Net | null>(null);
+  const mode = useNetworkMode(runTd ?? "");
   const tds = useTaskDefinitions();
   const tasks = useLoader(async () => {
     const arns: string[] = (await api.invoke<any>("ecs", "ListTasks", { cluster }, { paginate: true })).taskArns ?? [];
@@ -219,10 +272,13 @@ function Tasks({ cluster }: { cluster: string }) {
         empty={<Box color="text-body-secondary">No tasks.</Box>}
       />
       {runTd !== null && (
-        <Modal visible header="Run task" onDismiss={() => setRunTd(null)} footer={<Box float="right"><SpaceBetween direction="horizontal" size="xs"><Button variant="link" onClick={() => setRunTd(null)}>Cancel</Button><Button variant="primary" disabled={!runTd} onClick={() => run("r", async () => (await ecs("RunTask", { cluster, taskDefinition: runTd, count: 1 }), "Started a task.")).then((ok) => ok && (setRunTd(null), tasks.reload()))}>Run</Button></SpaceBetween></Box>}>
+        <Modal visible header="Run task" onDismiss={() => setRunTd(null)} footer={<Box float="right"><SpaceBetween direction="horizontal" size="xs"><Button variant="link" onClick={() => setRunTd(null)}>Cancel</Button><Button variant="primary" disabled={!runTd || (mode.data === "awsvpc" && !net?.subnets.length)} onClick={() => run("r", async () => (await ecs("RunTask", { cluster, taskDefinition: runTd, count: 1, ...netParams(mode.data, net) }), "Started a task.")).then((ok) => ok && (setRunTd(null), tasks.reload()))}>Run</Button></SpaceBetween></Box>}>
+          <SpaceBetween size="m">
           <FormField label="Task definition">
             <Select selectedOption={runTd ? { value: runTd, label: last(runTd) } : null} onChange={(e) => setRunTd(e.detail.selectedOption.value!)} options={(tds.data ?? []).map((a) => ({ value: a, label: last(a) }))} placeholder="Choose a task definition" />
           </FormField>
+          {mode.data === "awsvpc" && <NetworkFields net={net} setNet={setNet} />}
+          </SpaceBetween>
         </Modal>
       )}
     </>
