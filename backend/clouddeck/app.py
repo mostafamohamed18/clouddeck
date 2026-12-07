@@ -23,7 +23,7 @@ from .backends import Backend, BackendManager, is_unreachable, is_unsupported
 from .config import Settings
 from .features import FeatureGaps
 from .registry import Registry, is_read_op
-from .serialize import jsonable
+from .serialize import decode_blobs, jsonable
 
 log = logging.getLogger("clouddeck")
 
@@ -98,7 +98,8 @@ class State:
         if self.settings.read_only and not is_read_op(op):
             raise ApiError(403, "ReadOnlyMode", "CloudDeck is running in read-only mode")
         try:
-            result = backend.call(service, op, params or {}, region=region, paginate=paginate, max_items=max_items)
+            params = decode_blobs(model.operation_model(op).input_shape, params or {})
+            result = backend.call(service, op, params, region=region, paginate=paginate, max_items=max_items)
         except ClientError as e:
             md = e.response.get("ResponseMetadata", {})
             err = e.response.get("Error", {})

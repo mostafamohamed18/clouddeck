@@ -36,3 +36,23 @@ def jsonable(v: Any) -> Any:
     if hasattr(v, "__iter__") and type(v).__name__ == "EventStream":
         return {"$eventStream": True}
     return v
+
+
+def decode_blobs(shape: Any, v: Any, depth: int = 0) -> Any:
+    """Turn {"$base64": "..."} into bytes wherever the input shape expects a blob
+    (the inverse of jsonable), e.g. a Lambda deployment package."""
+    if shape is None or depth > 20:
+        return v
+    t = shape.type_name
+    if t == "blob" and isinstance(v, dict) and set(v) == {"$base64"}:
+        try:
+            return base64.b64decode(v["$base64"], validate=True)
+        except (ValueError, TypeError):
+            return v
+    if t == "structure" and isinstance(v, dict):
+        return {k: decode_blobs(shape.members.get(k), x, depth + 1) for k, x in v.items()}
+    if t == "list" and isinstance(v, list):
+        return [decode_blobs(shape.member, x, depth + 1) for x in v]
+    if t == "map" and isinstance(v, dict):
+        return {k: decode_blobs(shape.value, x, depth + 1) for k, x in v.items()}
+    return v

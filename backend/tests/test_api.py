@@ -142,3 +142,20 @@ def test_feature_gap_learned_persisted_and_mapped(client, tmp_path):
         "VpcEncryptionControl"
     ]
     assert c2.get("/api/services/ec2/operations/CreateSubnet").json()["featureGaps"] == []
+
+
+def test_base64_blob_params_are_decoded(client):
+    c, calls = client()
+    r = c.post(
+        "/api/invoke/lambda/CreateFunction",
+        json={
+            "params": {
+                "FunctionName": "f",
+                "Role": "arn:aws:iam::000000000000:role/r",
+                "Code": {"ZipFile": {"$base64": "UEsDBA=="}},
+            }
+        },
+        headers=H,
+    )
+    assert r.status_code == 200, r.text
+    assert calls[-1][2]["Code"]["ZipFile"] == b"PK\x03\x04"

@@ -90,3 +90,18 @@ def test_upload_rejects_traversal_csrf_and_read_only(s3):
     ro = make({"CLOUDDECK_READ_ONLY": "true"})
     assert ro.post("/api/plugins/s3/upload", data={"bucket": "bk"}, files=ok, headers=H).status_code == 403
     assert not store
+
+
+def test_lambda_zip_roundtrip_and_traversal(s3):
+    import base64 as b64
+
+    from clouddeck.plugins.lambda_ import files_from_zip
+
+    make, _ = s3
+    c = make()
+    r = c.post("/api/plugins/lambda/zip", json={"files": [{"path": "index.py", "text": "x = 1\n"}]}, headers=H)
+    assert r.status_code == 200, r.text
+    files = files_from_zip(b64.b64decode(r.json()["zip"]["$base64"]))
+    assert files == [{"path": "index.py", "size": 6, "text": "x = 1\n"}]
+    bad = c.post("/api/plugins/lambda/zip", json={"files": [{"path": "../x", "text": ""}]}, headers=H)
+    assert bad.status_code == 400
