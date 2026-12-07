@@ -1,0 +1,41 @@
+{
+  "_comment": "Working example inputs used by 'Fill example values' where generic rules aren't enough. {name} = generated unique name. Values here are merged over the generic fill.",
+  "dynamodb.CreateTable": {
+    "TableName": "{name}",
+    "AttributeDefinitions": [{ "AttributeName": "pk", "AttributeType": "S" }],
+    "KeySchema": [{ "AttributeName": "pk", "KeyType": "HASH" }],
+    "BillingMode": "PAY_PER_REQUEST"
+  },
+  "dynamodb.PutItem": { "Item": { "pk": { "S": "example-1" }, "message": { "S": "hello from CloudDeck" } } },
+  "ec2.CreateVpc": { "CidrBlock": "10.0.0.0/16" },
+  "ec2.CreateSecurityGroup": { "GroupName": "{name}", "Description": "Created by CloudDeck" },
+  "ec2.CreateKeyPair": { "KeyName": "{name}" },
+  "ec2.RunInstances": { "InstanceType": "t3.micro", "MinCount": 1, "MaxCount": 1 },
+  "ec2.CreateVolume": { "Size": 8, "VolumeType": "gp3" },
+  "events.PutRule": { "Name": "{name}", "ScheduleExpression": "rate(5 minutes)" },
+  "iam.CreatePolicy": {
+    "PolicyName": "{name}",
+    "PolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"s3:GetObject\",\"Resource\":\"*\"}]}"
+  },
+  "kms.CreateAlias": { "AliasName": "alias/{name}" },
+  "logs.CreateLogStream": { "logStreamName": "{name}" },
+  "secretsmanager.CreateSecret": { "Name": "{name}", "SecretString": "example-secret-value" },
+  "sns.Subscribe": { "Protocol": "email", "Endpoint": "user@example.com" },
+  "ssm.PutParameter": { "Name": "/clouddeck/{name}", "Value": "example-value", "Type": "String" },
+  "stepfunctions.CreateStateMachine": {
+    "name": "{name}",
+    "definition": "{\"Comment\":\"Created by CloudDeck\",\"StartAt\":\"Hello\",\"States\":{\"Hello\":{\"Type\":\"Pass\",\"Result\":\"Hello\",\"End\":true}}}"
+  },
+  "cloudwatch.PutMetricAlarm": {
+    "AlarmName": "{name}",
+    "MetricName": "CPUUtilization",
+    "Namespace": "AWS/EC2",
+    "Statistic": "Average",
+    "Period": 300,
+    "EvaluationPeriods": 1,
+    "Threshold": 80,
+    "ComparisonOperator": "GreaterThanThreshold"
+  },
+  "kinesis.CreateStream": { "StreamName": "{name}", "ShardCount": 1 },
+  "route53.CreateHostedZone": { "Name": "{name}.example.com", "CallerReference": "{name}" }
+}

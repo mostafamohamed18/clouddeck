@@ -14,6 +14,10 @@
     (Details/Tags/JSON), generated create/edit forms (Form ↔ JSON), API Explorer, login page.
   - Tests: 17 backend unit tests; 8 Playwright E2E tests against the live emulator.
 
+- Forms: "Fill example values" on every generated form (curated data/examples.json + existing
+  resources + name rules); errors shown next to submit, in the sticky flashbar, scrolled into view;
+  options the emulator answered 501 for are learned (state dir feature-gaps.json) and marked purple.
+
 ## In progress
 - Phase 2 CHECKPOINT — user testing at http://<host>:3000.
 
@@ -21,6 +25,10 @@
 - Phase 3: Layer-2 plugins: S3, EC2/VPC, IAM, DynamoDB, Lambda → checkpoint → the rest.
 - Phase 4: packaging (Docker, nfpm deb/rpm/apk, PKGBUILD, wheel, install.sh), CI, docs.
 - Phase 5: install from .deb on this host.
+
+## Ideas (need user OK)
+- DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls
+  with DryRun=true against the live emulator; skipped without consent).
 
 ## Notes for resuming
 - Node is project-local: `export PATH=$PWD/.tools/node/bin:$PATH` (apt install was blocked).

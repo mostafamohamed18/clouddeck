@@ -13,7 +13,8 @@ import Select from "@cloudscape-design/components/select";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Textarea from "@cloudscape-design/components/textarea";
 import Toggle from "@cloudscape-design/components/toggle";
-import type { InputShape, ShapeDef } from "../api";
+import type { FeatureGap, InputShape, ShapeDef } from "../api";
+import { GapNote } from "../components/FeatureGap";
 import { humanize } from "../util";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -164,6 +165,7 @@ interface FieldProps {
   sensitive?: boolean;
   required?: boolean;
   disabled?: boolean;
+  gaps?: FeatureGap[];
 }
 
 function FieldInput(p: FieldProps) {
@@ -282,7 +284,7 @@ function ListField(p: FieldProps & { def: ShapeDef; invalid: boolean; deep: bool
         <Container
           key={i}
           header={
-            <Header variant="h3" actions={<Button onClick={() => remove(i)}>Remove</Button>}>
+            <Header variant="h3" actions={<Button formAction="none" onClick={() => remove(i)}>Remove</Button>}>
               {humanize(p.name)} {i + 1}
             </Header>
           }
@@ -298,7 +300,7 @@ function ListField(p: FieldProps & { def: ShapeDef; invalid: boolean; deep: bool
           />
         </Container>
       ))}
-      <Button iconName="add-plus" onClick={() => p.onChange([...items, {}])}>
+      <Button formAction="none" iconName="add-plus" onClick={() => p.onChange([...items, {}])}>
         Add {humanize(p.name).replace(/s$/, "").toLowerCase()}
       </Button>
     </SpaceBetween>
@@ -381,6 +383,7 @@ function StructureFields(
   const field = ([m, def]: [string, { shape: string; doc: string; sensitive: boolean }]) => {
     const path = p.path ? `${p.path}.${m}` : m;
     const memberType = p.shapes[def.shape]?.type;
+    const gap = (p.gaps ?? []).find((g) => g.members.includes(path.replace(/\[\d+\]/g, "[]")));
     // Optional nested structures start collapsed and empty, so their inner "required"
     // fields don't look mandatory and nothing is sent unless the user opts in.
     if (memberType === "structure" && !req.has(m) && !(p.depth > MAX_DEPTH || p.seen.includes(def.shape))) {
@@ -391,10 +394,12 @@ function StructureFields(
           variant="container"
           defaultExpanded={set}
           headerText={humanize(m)}
+          headerInfo={gap ? <span className="cd-gap-badge">Won't work on this emulator</span> : undefined}
           headerDescription={`Optional${set ? " · configured" : " · not configured"}${def.doc ? ` — ${shortDoc(def.doc)}` : ""}`}
-          headerActions={set ? <Button onClick={() => p.onChange({ ...v, [m]: undefined })}>Clear</Button> : undefined}
+          headerActions={set ? <Button formAction="none" onClick={() => p.onChange({ ...v, [m]: undefined })}>Clear</Button> : undefined}
           data-testid={`section-${path}`}
         >
+          {gap && <GapNote gap={gap} doc={shortDoc(def.doc)} />}
           <StructureFields
             {...p}
             shape={def.shape}
@@ -435,6 +440,7 @@ function StructureFields(
           value={v[m]}
           onChange={(x) => p.onChange({ ...v, [m]: x })}
         />
+        {gap && <GapNote gap={gap} doc={shortDoc(def.doc)} />}
       </FormField>
     );
   };
@@ -461,6 +467,7 @@ export function ShapeForm({
   locked,
   hidden,
   oneOf,
+  gaps,
 }: {
   shapes: Shapes;
   root: string;
@@ -470,6 +477,7 @@ export function ShapeForm({
   locked?: string[];
   hidden?: string[];
   oneOf?: string[][];
+  gaps?: FeatureGap[];
 }) {
   return (
     <StructureFields
@@ -486,6 +494,7 @@ export function ShapeForm({
       locked={locked}
       hidden={hidden}
       oneOf={oneOf}
+      gaps={gaps}
     />
   );
 }

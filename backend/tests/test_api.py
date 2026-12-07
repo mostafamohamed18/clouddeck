@@ -47,7 +47,13 @@ def client(monkeypatch, tmp_path):
 
     def make(env=None):
         s = load_settings(
-            {}, env={"CLOUDDECK_ENDPOINT": "http://127.0.0.1:1", **(env or {})}, config_file=str(tmp_path / "none.toml")
+            {},
+            env={
+                "CLOUDDECK_ENDPOINT": "http://127.0.0.1:1",
+                "CLOUDDECK_STATE_DIR": str(tmp_path / "state"),
+                **(env or {}),
+            },
+            config_file=str(tmp_path / "none.toml"),
         )
         return TestClient(create_app(s), base_url="http://127.0.0.1"), calls
 
@@ -121,3 +127,18 @@ def test_feature_level_501_does_not_mark_operation_unsupported(client):
     c.post("/api/invoke/gamelift/ListFleets", json={}, headers=H)
     ops = {o["name"]: o["status"] for o in c.get("/api/services/gamelift").json()["operations"]}
     assert ops["ListFleets"] == "unsupported"
+
+
+def test_feature_gap_learned_persisted_and_mapped(client, tmp_path):
+    c, _ = client()
+    params = {"CidrBlock": "10.0.0.0/16", "VpcEncryptionControl": {"Mode": "monitor"}}
+    c.post("/api/invoke/ec2/CreateVpc", json={"params": params}, headers=H)
+    gaps = c.get("/api/services/ec2/operations/CreateVpc").json()["featureGaps"]
+    assert gaps[0]["members"] == ["VpcEncryptionControl"]
+    assert "encryption control" in gaps[0]["feature"]
+    # survives a restart (new app, same state dir)
+    c2, _ = client()
+    assert c2.get("/api/services/ec2/operations/CreateVpc").json()["featureGaps"][0]["members"] == [
+        "VpcEncryptionControl"
+    ]
+    assert c2.get("/api/services/ec2/operations/CreateSubnet").json()["featureGaps"] == []

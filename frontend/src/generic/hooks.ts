@@ -15,14 +15,18 @@ export function getService(endpoint: string, name: string, fresh = false): Promi
   return serviceCache.get(k)!;
 }
 
-export function getShape(service: string, op: string): Promise<InputShape> {
+export function getShape(service: string, op: string, fresh = false): Promise<InputShape> {
   const k = `${service}/${op}`;
-  if (!shapeCache.has(k)) {
+  if (fresh || !shapeCache.has(k)) {
     const p = api.get<InputShape>(`/api/services/${encodeURIComponent(service)}/operations/${encodeURIComponent(op)}`);
     p.catch(() => shapeCache.delete(k));
     shapeCache.set(k, p);
   }
   return shapeCache.get(k)!;
+}
+
+export function clearShapeCache() {
+  shapeCache.clear();
 }
 
 export function useService(name: string | undefined) {
@@ -44,8 +48,13 @@ export function useService(name: string | undefined) {
 }
 
 export function useShape(service: string | undefined, op: string | null | undefined) {
+  const { endpoint } = useApp();
   const [shape, setShape] = useState<InputShape | null>(null);
   const [error, setError] = useState<unknown>(null);
+  /** Re-read after the backend learned something (e.g. a feature gap); keeps the form value. */
+  const refresh = useCallback(() => {
+    if (service && op) getShape(service, op, true).then(setShape).catch(() => undefined);
+  }, [service, op]);
   useEffect(() => {
     if (!service || !op) {
       setShape(null);
@@ -59,8 +68,8 @@ export function useShape(service: string | undefined, op: string | null | undefi
     return () => {
       live = false;
     };
-  }, [service, op]);
-  return { shape, error };
+  }, [service, op, endpoint]);
+  return { shape, error, refresh };
 }
 
 /** Run an async loader, re-running on deps and on endpoint/region change. */

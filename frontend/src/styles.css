@@ -525,3 +525,35 @@ body {
   max-width: 380px;
   margin: 10vh auto;
 }
+
+/* options confirmed unsupported by the connected emulator */
+.cd-gap {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-left: 4px solid #7b3fe4;
+  border-radius: 4px;
+  background: #f3edff;
+  color: #4a1d96;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cd-gap ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.cd-dark .cd-gap {
+  background: #2a1f45;
+  color: #d6c2ff;
+  border-left-color: #a97cff;
+}
+.cd-gap-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #7b3fe4;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}

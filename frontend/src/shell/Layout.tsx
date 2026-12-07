@@ -39,6 +39,7 @@ export function PageLayout({
       navigationHide={!navigation}
       navigation={navigation}
       toolsHide={toolsHide}
+      stickyNotifications
       notifications={flashes.length ? <Flashbar items={flashes} stackItems={flashes.length > 2} /> : undefined}
       breadcrumbs={
         <BreadcrumbGroup

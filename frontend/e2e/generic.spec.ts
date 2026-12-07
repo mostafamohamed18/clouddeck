@@ -42,7 +42,8 @@ test("generic layer: create and delete a VPC; optional nested sections start emp
   const cidr = "10.123.0.0/16";
   await page.goto("/s/ec2/r/Vpc/create");
   // Optional nested structures (e.g. VPC encryption control) are collapsed and not sent.
-  await expect(page.getByTestId("section-VpcEncryptionControl")).toContainText("not configured");
+  await page.getByText(/^Additional settings/).click();
+  await expect(page.getByTestId("section-VpcEncryptionControl")).toContainText(/not configured/);
   // CreateVpc needs CidrBlock or an IPAM pool (not expressed in the API model): caught client-side.
   let sent = false;
   page.on("request", (r) => r.url().includes("/api/invoke/ec2/CreateVpc") && (sent = true));

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { FlashbarProps } from "@cloudscape-design/components/flashbar";
 import { api, setApiContext, type Meta, type ServiceSummary } from "./api";
 import { setDarkMode } from "./theme";
+import { clearShapeCache } from "./generic/hooks";
 
 const LS = {
   endpoint: "clouddeck.endpoint",
@@ -100,6 +101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const info = meta?.endpoints.find((x) => x.name === e);
       const rg = info?.region || region;
       setApiContext(e, rg);
+      clearShapeCache();
       setEndpointS(e);
       setRegionS(rg);
       save(LS.endpoint, e);

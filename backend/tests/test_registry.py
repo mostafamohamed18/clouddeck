@@ -52,3 +52,11 @@ def test_one_of_constraints_exposed():
     for group in s["constraints"]["oneOf"]:
         assert all(m in members for m in group)
     assert R.input_shape("sqs", "CreateQueue")["constraints"] == {}
+
+
+def test_examples_reference_real_members():
+    for key, ex in R.examples.items():
+        svc, op = key.split(".")
+        s = R.input_shape(svc, op)
+        members = s["shapes"][s["root"]]["members"]
+        assert set(ex) <= set(members), (key, set(ex) - set(members))

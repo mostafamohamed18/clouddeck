@@ -117,6 +117,11 @@ class Registry:
             data = json.loads(ires.files("clouddeck").joinpath("data/services.json").read_text())
         self.meta = {k: v for k, v in data.items() if k != "services"}
         self.probed: dict[str, dict] = data.get("services", {})
+        self.examples: dict[str, dict] = {
+            k: v
+            for k, v in json.loads(ires.files("clouddeck").joinpath("data/examples.json").read_text()).items()
+            if not k.startswith("_")
+        }
         self.constraints: dict[str, dict] = {
             k: v
             for k, v in json.loads(ires.files("clouddeck").joinpath("data/constraints.json").read_text()).items()
@@ -450,6 +455,7 @@ class Registry:
             "doc": clean_doc(om.documentation, 800),
             "read": is_read_op(op),
             "constraints": self.constraints.get(f"{service}.{op}", {}),
+            "example": self.examples.get(f"{service}.{op}", {}),
         }
 
     def _ser(self, sh, shapes: dict) -> str:

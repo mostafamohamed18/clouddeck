@@ -21,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .backends import Backend, BackendManager, is_unreachable, is_unsupported
 from .config import Settings
+from .features import FeatureGaps
 from .registry import Registry, is_read_op
 from .serialize import jsonable
 
@@ -70,6 +71,7 @@ class State:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.registry = Registry(settings.registry_file)
+        self.features = FeatureGaps(settings.state_dir)
         self.backends = BackendManager(settings.endpoints, settings.default_endpoint, settings.default_region)
         self.session_secret = settings.auth.session_secret or secrets.token_hex(32)
         self.signer = TimestampSigner(self.session_secret, salt="clouddeck-session")
@@ -105,7 +107,9 @@ class State:
                 # "operation X with <feature> is scaffolded..." means only that input/feature is
                 # missing; the operation itself works, so don't mark it unsupported.
                 partial = is_feature_level_501(op, upstream)
-                if not partial:
+                if partial:
+                    self.features.learn(backend.cfg.name, service, model.operation_model(op), upstream)
+                else:
                     self.registry.mark(backend.cfg.name, service, op, "unsupported")
                 msg = (
                     f"{op} works, but not with the options sent: {upstream}"
@@ -326,10 +330,13 @@ def create_app(settings: Settings) -> FastAPI:
         return st.registry.service_detail(b.cfg.name, service)
 
     @api.get("/services/{service}/operations/{op}")
-    def op_shape(service: str, op: str):
+    def op_shape(req: Request, service: str, op: str):
+        b, _ = ctx(req)
         if service not in st.registry.available or op not in st.registry.model(service).operation_names:
             raise ApiError(404, "UnknownOperation", f"{service}.{op} not found")
-        return st.registry.input_shape(service, op)
+        out = st.registry.input_shape(service, op)
+        out["featureGaps"] = st.features.for_op(b.cfg.name, service, op)
+        return out
 
     # ------------------------------------------------------------ generic invoke
     @api.post("/invoke/{service}/{op}")

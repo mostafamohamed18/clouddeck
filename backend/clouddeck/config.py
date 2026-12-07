@@ -64,6 +64,7 @@ class Settings:
     default_endpoint: str = "default"
     auth: AuthConfig = field(default_factory=AuthConfig)
     registry_file: str | None = None  # override bundled services.json
+    state_dir: str | None = None  # learned data (feature gaps); default ~/.local/state/clouddeck
     config_file: str | None = None  # where settings were loaded from (informational)
 
     def endpoint(self, name: str | None) -> EndpointConfig:
@@ -139,6 +140,8 @@ def _apply_file(s: Settings, data: dict[str, Any]) -> None:
         s.auth.session_hours = int(a.get("session_hours", s.auth.session_hours))
     if "registry_file" in data:
         s.registry_file = data["registry_file"]
+    if "state_dir" in srv:
+        s.state_dir = str(srv["state_dir"])
 
 
 def _apply_env(s: Settings, env: dict[str, str]) -> None:
@@ -155,6 +158,8 @@ def _apply_env(s: Settings, env: dict[str, str]) -> None:
         s.log_level = g("CLOUDDECK_LOG_LEVEL")
     if g("CLOUDDECK_REGISTRY_FILE"):
         s.registry_file = g("CLOUDDECK_REGISTRY_FILE")
+    if g("CLOUDDECK_STATE_DIR"):
+        s.state_dir = g("CLOUDDECK_STATE_DIR")
     # The single-endpoint env vars modify the default endpoint.
     ep = s.endpoint(None)
     mapping = {
@@ -222,6 +227,9 @@ def load_settings(
             setattr(ep, attr, cli[flag])
     if "region" in cli:
         s.default_region = cli["region"]
+    if not s.state_dir:
+        base = env.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+        s.state_dir = str(Path(base) / "clouddeck")
     if s.auth.enabled and not s.auth.password_hash:
         raise ValueError("auth enabled but no password_hash configured")
     for e in s.endpoints:

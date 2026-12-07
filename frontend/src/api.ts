@@ -171,4 +171,15 @@ export interface InputShape {
   read: boolean;
   /** rules the API model can't express; oneOf: at least one member per group */
   constraints?: { oneOf?: string[][] };
+  /** curated working example (data/examples.json); "{name}" = generated name */
+  example?: Record<string, unknown>;
+  /** options of this operation confirmed not to work on the connected emulator */
+  featureGaps?: FeatureGap[];
+}
+export interface FeatureGap {
+  feature: string;
+  /** input member paths, e.g. "VpcEncryptionControl" or "NetworkInterfaces[].Foo"; [] = unmapped */
+  members: string[];
+  message: string;
+  learnedAt: number;
 }

@@ -6,7 +6,7 @@ import Container from "@cloudscape-design/components/container";
 import Form from "@cloudscape-design/components/form";
 import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
-import { api, type ResourceDef, type ServiceDetail } from "../api";
+import { api, type ApiError, type ResourceDef, type ServiceDetail } from "../api";
 import { ErrorAlert, NotSupported } from "../components/Alerts";
 import { PageLayout } from "../shell/Layout";
 import { useApp } from "../state";
@@ -17,6 +17,17 @@ import { clean, fieldErrorsFromServer, validate, validateConstraints, type Error
 import { ServiceNav } from "./ServiceNav";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Scroll the first invalid field (or the error summary) into view. */
+export function revealFirstError(errs: Errors) {
+  requestAnimationFrame(() => {
+    const first = Object.keys(errs)[0];
+    const el =
+      (first && document.querySelector(`[data-testid="field-${CSS.escape(first)}"]`)) ||
+      document.querySelector('[data-testid="submit"]');
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+
 export default function ResourceForm({ mode }: { mode: "create" | "edit" }) {
   const { service = "", resource = "" } = useParams();
   const { svc, error } = useService(service);
@@ -33,7 +44,7 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
   const ref = useMemo(() => fromQuery(loc.search), [loc.search]);
   const parent = parentFrom(ref);
   const op = mode === "create" ? r.createOp : r.updateOp;
-  const { shape, error: shapeErr } = useShape(svc.name, op);
+  const { shape, error: shapeErr, refresh: refreshShape } = useShape(svc.name, op);
   const idParams = mode === "edit" ? paramsFor(r, op, ref) ?? {} : {};
   const [value, setValue] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Errors>({});
@@ -77,7 +88,10 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
     const body = clean(value);
     const errs = { ...validateConstraints(shape, body), ...validate(shape.shapes, shape.root, body) };
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      revealFirstError(errs);
+      return;
+    }
     setBusy(true);
     setSubmitErr(null);
     try {
@@ -86,7 +100,13 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
       nav(mode === "create" ? listHref : `/s/${svc.name}/r/${r.id}/item${loc.search}`);
     } catch (e) {
       setSubmitErr(e);
-      setErrors(fieldErrorsFromServer(shape, e));
+      const fe = fieldErrorsFromServer(shape, e);
+      setErrors(fe);
+      const ae = e as ApiError;
+      // keep the error visible wherever the user is on the page
+      flash({ type: ae.notSupported ? "info" : "error", header: ae.notSupported ? "Not supported by this emulator" : ae.code, content: ae.message });
+      if (ae.partial) refreshShape(); // show the purple "won't work" mark on the field now
+      revealFirstError(fe);
     } finally {
       setBusy(false);
     }
@@ -104,7 +124,13 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
       <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Form
           header={<Header variant="h1" description={shape?.doc}>{title}</Header>}
-          errorText={Object.keys(errors).length ? `Fix the ${Object.keys(errors).length} highlighted field(s).` : undefined}
+          errorText={
+            submitErr
+              ? (submitErr as Error).message
+              : Object.keys(errors).length
+                ? `Fix the ${Object.keys(errors).length} highlighted field(s).`
+                : undefined
+          }
           actions={
             <SpaceBetween direction="horizontal" size="xs">
               <Button variant="link" formAction="none" onClick={() => nav(-1)}>Cancel</Button>
@@ -118,7 +144,7 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
             {submitErr ? (submitErr as { notSupported?: boolean }).notSupported ? <NotSupported what={op!} error={submitErr} /> : <ErrorAlert error={submitErr} /> : null}
             {shapeErr ? <ErrorAlert error={shapeErr} /> : null}
             <Container header={<Header variant="h2" description={`Request parameters for ${op}`}>{r.singular} settings</Header>}>
-              <OperationForm shape={shape} value={value} onChange={setValue} errors={errors} locked={Object.keys(idParams)} />
+              <OperationForm service={svc.name} shape={shape} value={value} onChange={setValue} errors={errors} locked={Object.keys(idParams)} />
             </Container>
           </SpaceBetween>
         </Form>

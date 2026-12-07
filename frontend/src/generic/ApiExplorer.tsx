@@ -20,6 +20,7 @@ import { useApp } from "../state";
 import { useService, useShape } from "./hooks";
 import { OperationForm } from "./OperationForm";
 import { clean, fieldErrorsFromServer, validate, validateConstraints, type Errors } from "./ShapeForm";
+import { revealFirstError } from "./ResourceForm";
 import { ServiceNav } from "./ServiceNav";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,7 +37,7 @@ export default function ApiExplorer() {
   const { meta, visit } = useApp();
   const opName = search.get("op") ?? "";
   const op = svc?.operations.find((o) => o.name === opName) ?? null;
-  const { shape } = useShape(service, op?.name);
+  const { shape, refresh: refreshShape } = useShape(service, op?.name);
   const [value, setValue] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [paginate, setPaginate] = useState(true);
@@ -69,7 +70,10 @@ export default function ApiExplorer() {
     if (shape.root) {
       const errs = { ...validateConstraints(shape, body), ...validate(shape.shapes, shape.root, body) };
       setErrors(errs);
-      if (Object.keys(errs).length) return;
+      if (Object.keys(errs).length) {
+        revealFirstError(errs);
+        return;
+      }
     }
     setBusy(true);
     const t0 = performance.now();
@@ -79,8 +83,13 @@ export default function ApiExplorer() {
     } catch (e) {
       setResult({ ok: false, data: e, ms: Math.round(performance.now() - t0) });
       setErrors(fieldErrorsFromServer(shape, e));
+      if ((e as { partial?: boolean }).partial) refreshShape();
     } finally {
       setBusy(false);
+      // the response is below the form: bring it into view
+      requestAnimationFrame(() =>
+        document.querySelector('[data-testid="explorer-response"]')?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
     }
   };
 
@@ -156,12 +165,12 @@ export default function ApiExplorer() {
             <SpaceBetween size="m">
               {readOnlyBlocked && <Alert type="warning">Write operations are disabled in read-only mode.</Alert>}
               {!op.read && !readOnlyBlocked && <Alert type="warning">This is a write operation; it changes resources in the emulator.</Alert>}
-              <OperationForm shape={shape} value={value} onChange={setValue} errors={errors} />
+              <OperationForm service={service} shape={shape} value={value} onChange={setValue} errors={errors} />
             </SpaceBetween>
           </Container>
         )}
         {result && (
-          <Container header={<Header variant="h2" description={`${result.ms} ms`}>Response</Header>}>
+          <Container data-testid="explorer-response" header={<Header variant="h2" description={`${result.ms} ms`}>Response</Header>}>
             {result.ok ? (
               <JsonView value={result.data} testId="explorer-result" />
             ) : (result.data as { notSupported?: boolean }).notSupported ? (
