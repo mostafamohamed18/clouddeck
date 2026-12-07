@@ -165,7 +165,7 @@ test("Kinesis: create stream, put and read a record, delete", async ({ page }) =
     }).toPass({ timeout: 60_000 });
     await page.getByTestId("record-data").locator("textarea").fill("hello stream");
     await page.getByTestId("put-record").click();
-    await expect(page.getByText(/Put record/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Put record \d+ into shard/)).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("get-records").click();
     await expect(page.getByTestId("records")).toContainText("hello stream", { timeout: 30_000 });
     await page.getByTestId("delete-stream").click();
