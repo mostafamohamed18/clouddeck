@@ -37,3 +37,22 @@ test("generic layer: nested resource with parent parameter and API explorer read
   await expect(page.getByTestId("explorer-result")).toContainText("Account");
   if (shots) await page.screenshot({ path: `${shots}/explorer.png`, fullPage: true });
 });
+
+test("generic layer: create and delete a VPC; optional nested sections start empty", async ({ page }) => {
+  const cidr = "10.123.0.0/16";
+  await page.goto("/s/ec2/r/Vpc/create");
+  // Optional nested structures (e.g. VPC encryption control) are collapsed and not sent.
+  await expect(page.getByTestId("section-VpcEncryptionControl")).toContainText("not configured");
+  await page.getByTestId("field-CidrBlock").locator("input").fill(cidr);
+  await page.getByTestId("submit").click();
+  await expect(page).toHaveURL(/\/s\/ec2\/r\/Vpc\??$/);
+  const row = page.locator("tr", { hasText: cidr });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const vpcId = (await row.getByTestId("row-link").innerText()).trim();
+  expect(vpcId).toMatch(/^vpc-/);
+  await row.getByTestId("row-link").click();
+  await page.getByTestId("detail-delete").click();
+  await page.getByTestId("delete-confirm-input").locator("input").fill(vpcId);
+  await page.getByTestId("confirm-delete").click();
+  await expect(page.locator("tr", { hasText: vpcId })).toHaveCount(0, { timeout: 15_000 });
+});

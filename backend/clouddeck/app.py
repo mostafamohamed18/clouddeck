@@ -101,13 +101,19 @@ class State:
             md = e.response.get("ResponseMetadata", {})
             err = e.response.get("Error", {})
             if is_unsupported(e):
-                self.registry.mark(backend.cfg.name, service, op, "unsupported")
+                upstream = err.get("Message") or ""
+                # "operation X with <feature> is scaffolded..." means only that input/feature is
+                # missing; the operation itself works, so don't mark it unsupported.
+                partial = is_feature_level_501(op, upstream)
+                if not partial:
+                    self.registry.mark(backend.cfg.name, service, op, "unsupported")
+                msg = (
+                    f"{op} works, but not with the options sent: {upstream}"
+                    if partial
+                    else f"{op} is not supported by this emulator"
+                )
                 raise ApiError(
-                    501,
-                    "NotSupported",
-                    f"{op} is not supported by this emulator",
-                    notSupported=True,
-                    upstreamMessage=err.get("Message"),
+                    501, "NotSupported", msg, notSupported=True, partial=partial, upstreamMessage=upstream
                 ) from None
             self.registry.mark(backend.cfg.name, service, op, "supported")
             raise ApiError(
@@ -156,6 +162,15 @@ class State:
         with self._key_lock:
             self._key_cache[ck] = (time.time(), res)
         return res
+
+
+def is_feature_level_501(op: str, message: str) -> bool:
+    """True when a 501 names a feature/parameter rather than the whole operation."""
+    m = (message or "").strip().lower()
+    prefix = f"operation {op.lower()} "
+    if not m.startswith(prefix):
+        return False
+    return m[len(prefix) :].startswith("with ")
 
 
 def extract_items(data: dict, r: dict) -> list:

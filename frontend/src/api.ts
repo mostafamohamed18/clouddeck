@@ -5,6 +5,8 @@ export interface ApiErrorBody {
   message: string;
   http: number;
   notSupported?: boolean;
+  /** 501 for a feature/option of the operation, not the whole operation */
+  partial?: boolean;
   unreachable?: boolean;
   upstreamMessage?: string;
 }
@@ -13,12 +15,16 @@ export class ApiError extends Error {
   code: string;
   http: number;
   notSupported: boolean;
+  partial: boolean;
+  upstreamMessage: string;
   unreachable: boolean;
   constructor(b: ApiErrorBody) {
     super(b.message);
     this.code = b.code;
     this.http = b.http;
     this.notSupported = !!b.notSupported;
+    this.partial = !!b.partial;
+    this.upstreamMessage = b.upstreamMessage ?? "";
     this.unreachable = !!b.unreachable;
   }
 }

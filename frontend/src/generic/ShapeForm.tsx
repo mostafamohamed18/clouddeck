@@ -339,7 +339,7 @@ function MapField(p: FieldProps & { def: ShapeDef; deep: boolean }) {
 }
 
 // ------------------------------------------------------------------ structure
-function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hidden?: string[] }) {
+function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hidden?: string[]; optionalParent?: string }) {
   const s = p.shapes[p.shape];
   const members = Object.entries(s?.members ?? {}).filter(([m]) => !(p.hidden ?? []).includes(m));
   const req = new Set(s?.required ?? []);
@@ -348,13 +348,43 @@ function StructureFields(p: FieldProps & { top?: boolean; locked?: string[]; hid
   const v = (p.value ?? {}) as Record<string, V>;
   const field = ([m, def]: [string, { shape: string; doc: string; sensitive: boolean }]) => {
     const path = p.path ? `${p.path}.${m}` : m;
+    const memberType = p.shapes[def.shape]?.type;
+    // Optional nested structures start collapsed and empty, so their inner "required"
+    // fields don't look mandatory and nothing is sent unless the user opts in.
+    if (memberType === "structure" && !req.has(m) && !(p.depth > MAX_DEPTH || p.seen.includes(def.shape))) {
+      const set = !isEmpty(clean(v[m]));
+      return (
+        <ExpandableSection
+          key={m}
+          variant="container"
+          defaultExpanded={set}
+          headerText={humanize(m)}
+          headerDescription={`Optional${set ? " · configured" : " · not configured"}${def.doc ? ` — ${shortDoc(def.doc)}` : ""}`}
+          headerActions={set ? <Button onClick={() => p.onChange({ ...v, [m]: undefined })}>Clear</Button> : undefined}
+          data-testid={`section-${path}`}
+        >
+          <StructureFields
+            {...p}
+            shape={def.shape}
+            name={m}
+            path={path}
+            value={v[m] ?? {}}
+            onChange={(x) => p.onChange({ ...v, [m]: isEmpty(clean(x)) ? undefined : x })}
+            seen={[...p.seen, p.shape]}
+            depth={p.depth + 1}
+            top={false}
+            optionalParent={humanize(m)}
+          />
+        </ExpandableSection>
+      );
+    }
     return (
       <FormField
         key={m}
         label={humanize(m)}
         info={undefined}
         description={shortDoc(def.doc)}
-        constraintText={req.has(m) ? undefined : "Optional"}
+        constraintText={req.has(m) ? (p.optionalParent ? `Required if ${p.optionalParent} is configured` : undefined) : "Optional"}
         errorText={p.errors[path]}
         stretch={["structure", "list", "map"].includes(p.shapes[def.shape]?.type)}
         data-testid={`field-${path}`}

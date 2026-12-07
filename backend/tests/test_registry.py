@@ -37,3 +37,9 @@ def test_input_shape_serializes_recursive_shapes():
     s = R.input_shape("dynamodb", "PutItem")
     assert s["root"] in s["shapes"]
     assert "TableName" in s["shapes"][s["root"]]["required"]
+
+
+def test_identifier_is_first_column():
+    for svc, rid in (("ec2", "Vpc"), ("ec2", "Subnet"), ("lambda", "Function"), ("iam", "Role")):
+        r = res(svc, rid)
+        assert r["columns"][0] == r["idField"], (svc, rid, r["columns"])

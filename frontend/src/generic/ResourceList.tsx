@@ -92,8 +92,8 @@ function ResourceListInner({ svc, r }: { svc: ServiceDetail; r: ResourceDef }) {
   }, [svc.name, r.id]);
   const fields: string[] = useMemo(() => {
     if (r.itemIsScalar) return ["__value"];
-    const f = [...r.columns];
-    if (r.idField && !f.includes(r.idField)) f.unshift(r.idField);
+    // The identifier is always the first (linked) column.
+    const f = r.idField ? [r.idField, ...r.columns.filter((c) => c !== r.idField)] : [...r.columns];
     // Add other scalar fields seen in data (emulators may return extra members).
     for (const it of (data ?? []).slice(0, 20)) {
       if (typeof it === "object")
@@ -253,7 +253,7 @@ function ResourceListInner({ svc, r }: { svc: ServiceDetail; r: ResourceDef }) {
           resizableColumns
           empty={
             unsupported ? (
-              <NotSupported what={r.listOp} />
+              <NotSupported what={r.listOp} error={error} />
             ) : !parentReady ? (
               <Box textAlign="center" color="inherit">Enter the parent parameters above.</Box>
             ) : (

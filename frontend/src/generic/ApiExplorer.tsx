@@ -164,7 +164,7 @@ export default function ApiExplorer() {
             {result.ok ? (
               <JsonView value={result.data} testId="explorer-result" />
             ) : (result.data as { notSupported?: boolean }).notSupported ? (
-              <NotSupported what={op?.name} />
+              <NotSupported what={op?.name} error={result.data} />
             ) : (
               <ErrorAlert error={result.data} />
             )}

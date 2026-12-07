@@ -251,6 +251,8 @@ class Registry:
             }
             if item_shape.type_name == "structure":
                 res["idField"] = self._id_field(item_shape, sing)
+                if res["idField"]:
+                    res["columns"] = [res["idField"]] + [c for c in res["columns"] if c != res["idField"]][:6]
                 strs = [f for f, sh in item_shape.members.items() if sh.type_name == "string"]
                 pref = [f"{x}Arn" for x in sing] + ["Arn", "arn", "ResourceArn"]
                 res["arnField"] = next((f for f in pref if f in strs), None) or next(

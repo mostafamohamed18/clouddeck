@@ -20,6 +20,18 @@ def client(monkeypatch, tmp_path):
                 {"Error": {"Code": "NotImplemented", "Message": "nope"}, "ResponseMetadata": {"HTTPStatusCode": 501}},
                 op,
             )
+        if op == "CreateVpc" and "VpcEncryptionControl" in params:
+            raise ClientError(
+                {
+                    "Error": {
+                        "Code": "NotImplemented",
+                        "Message": "operation CreateVpc with a VPC encryption control configuration is scaffolded "
+                        "but not implemented in this emulator",
+                    },
+                    "ResponseMetadata": {"HTTPStatusCode": 501},
+                },
+                op,
+            )
         if op == "GetQueueUrl":
             raise ClientError(
                 {
@@ -96,3 +108,16 @@ def test_auth(client):
     assert c.post("/api/auth/login", json={"username": "me", "password": "bad"}, headers=H).status_code == 401
     assert c.post("/api/auth/login", json={"username": "me", "password": "pw"}, headers=H).status_code == 200
     assert c.get("/api/services").status_code == 200
+
+
+def test_feature_level_501_does_not_mark_operation_unsupported(client):
+    c, _ = client()
+    params = {"CidrBlock": "10.0.0.0/16", "VpcEncryptionControl": {"Mode": "monitor"}}
+    r = c.post("/api/invoke/ec2/CreateVpc", json={"params": params}, headers=H)
+    body = r.json()["error"]
+    assert r.status_code == 501 and body["partial"] is True and "encryption control" in body["message"]
+    ops = {o["name"]: o["status"] for o in c.get("/api/services/ec2").json()["operations"]}
+    assert ops["CreateVpc"] != "unsupported"
+    c.post("/api/invoke/gamelift/ListFleets", json={}, headers=H)
+    ops = {o["name"]: o["status"] for o in c.get("/api/services/gamelift").json()["operations"]}
+    assert ops["ListFleets"] == "unsupported"

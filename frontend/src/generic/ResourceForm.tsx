@@ -114,7 +114,7 @@ function FormPage({ svc, r, mode }: { svc: ServiceDetail; r: ResourceDef; mode: 
           }
         >
           <SpaceBetween size="l">
-            {submitErr ? (submitErr as { notSupported?: boolean }).notSupported ? <NotSupported what={op!} /> : <ErrorAlert error={submitErr} /> : null}
+            {submitErr ? (submitErr as { notSupported?: boolean }).notSupported ? <NotSupported what={op!} error={submitErr} /> : <ErrorAlert error={submitErr} /> : null}
             {shapeErr ? <ErrorAlert error={shapeErr} /> : null}
             <Container header={<Header variant="h2" description={`Request parameters for ${op}`}>{r.singular} settings</Header>}>
               <OperationForm shape={shape} value={value} onChange={setValue} errors={errors} locked={Object.keys(idParams)} />
