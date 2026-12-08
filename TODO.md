@@ -85,7 +85,8 @@
   CI green (lint + shellcheck, unit 3.11-3.14, UI build, notices, docker build + smoke).
 
 ## Next (each needs the user's go-ahead)
-1. Release v0.1.0: pushing the tag runs release.yml (draft GitHub release, PyPI, GHCR).
+1. Release: a v* tag builds packages and makes a DRAFT GitHub release; PyPI/GHCR run only
+   if repo variables PUBLISH_PYPI / PUBLISH_GHCR are "true" (unset = off).
    Before tagging: create the `release` environment (required reviewers need GitHub Pro/Team
    for private repos; otherwise remove the publishing jobs you don't want), and register the
    repo as a PyPI trusted publisher if PyPI is wanted. GitHub auto-creates a missing

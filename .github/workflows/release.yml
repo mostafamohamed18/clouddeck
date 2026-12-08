@@ -1,7 +1,12 @@
 name: Release
 
-# Triggered by pushing a tag like v0.1.0. Every publishing job uses the `release`
-# environment; give it required reviewers so nothing ships without a human approving it.
+# Triggered by pushing a tag like v0.1.0. Always builds the packages and creates a DRAFT
+# GitHub release (you review and publish it by hand). Publishing elsewhere is off unless
+# switched on with repository variables (Settings > Secrets and variables > Variables):
+#   PUBLISH_PYPI=true   upload the wheel and sdist to PyPI (trusted publishing must be set up)
+#   PUBLISH_GHCR=true   push the multi-arch container image to ghcr.io
+# The publishing jobs use the `release` environment; add required reviewers to it if your
+# plan supports that.
 on:
   push:
     tags: ["v*"]
@@ -60,6 +65,7 @@ jobs:
 
   pypi:
     needs: build
+    if: vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -76,6 +82,7 @@ jobs:
 
   ghcr:
     needs: build
+    if: vars.PUBLISH_GHCR == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
