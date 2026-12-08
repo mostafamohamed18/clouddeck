@@ -20,6 +20,83 @@ cloud consoles usually are: service menu, resource tables, detail tabs and creat
 CloudDeck is for local and test emulators. It does not sign in to AWS and never asks for AWS
 account credentials.
 
+## Before you start: an emulator
+
+CloudDeck is only the console; it needs an emulator to talk to. These steps install the
+AWS Emulator, which CloudDeck detects automatically. Already running LocalStack, Moto or
+another AWS-compatible endpoint? Skip to [Install](#install) and set `endpoint` in the config.
+
+**1. Install it.** The emulator is published as a `.deb` for amd64 and arm64 (Debian,
+Ubuntu):
+
+```sh
+curl -fsSLo aws-emulator.deb \
+  "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_$(dpkg --print-architecture).deb"
+sudo apt install ./aws-emulator.deb
+aws-emulator --version
+```
+
+**2. Run it as a service.** The package installs only the program (`/usr/bin/aws-emulator`),
+not a service. This runs it as its own system user; on start it listens on
+`https://127.0.0.1:9297` and writes its keys, CA and an AWS CLI config to
+`<home>/.aws/emulator/9297/`.
+
+```sh
+sudo useradd --system --create-home --home-dir /var/lib/aws-emulator \
+  --shell /usr/sbin/nologin aws-emulator
+sudo tee /etc/systemd/system/aws-emulator.service >/dev/null <<'EOF'
+[Unit]
+Description=AWS Emulator
+After=network.target
+
+[Service]
+User=aws-emulator
+Environment=HOME=/var/lib/aws-emulator
+ExecStart=/usr/bin/aws-emulator --telemetry off
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now aws-emulator
+sudo curl --cacert /var/lib/aws-emulator/.aws/emulator/9297/ca.pem \
+  https://127.0.0.1:9297/__admin/health        # prints: ok
+```
+
+`aws-emulator --help` lists the options (`--port`, `--bind`, `--auth`, ...). Drop
+`--telemetry off` if you want to send usage telemetry.
+
+**3. Let CloudDeck read its keys.** The emulator makes its keys and CA readable only by its
+own user, and deletes and rewrites them every time it starts, so permissions set by hand are
+lost on the next restart. This drop-in grants the `clouddeck` user read access after every
+start (needs the `acl` package: `sudo apt install acl`):
+
+```sh
+sudo setfacl -m u:clouddeck:x /var/lib/aws-emulator     # once, for the home folder
+sudo mkdir -p /etc/systemd/system/aws-emulator.service.d
+sudo tee /etc/systemd/system/aws-emulator.service.d/clouddeck.conf >/dev/null <<'EOF'
+[Service]
+ExecStartPost=-/bin/sh -c 'd=$$HOME/.aws/emulator/9297; for i in $$(seq 60); do [ -s "$$d/emulator_credentials" ] && [ -s "$$d/ca.pem" ] && break; sleep 1; done; setfacl -m u:clouddeck:x "$$d" && setfacl -m u:clouddeck:r "$$d/emulator_credentials" "$$d/ca.pem"'
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart aws-emulator
+```
+
+Install CloudDeck first (next section) so the `clouddeck` user exists, or run this step
+afterwards. Running CloudDeck from pip as the same user as the emulator? Skip this step. For the container image, use `u:10001` (its user id) instead of `u:clouddeck`.
+Using another port? Change `9297` here. Then point CloudDeck at the folder:
+`emulator_dir = "/var/lib/aws-emulator/.aws/emulator/9297"` in `/etc/clouddeck/config.toml`.
+
+To use the AWS CLI against the emulator, point it at the generated files (as a user that can
+read them):
+
+```sh
+export AWS_CONFIG_FILE=/var/lib/aws-emulator/.aws/emulator/9297/config
+export AWS_SHARED_CREDENTIALS_FILE=/var/lib/aws-emulator/.aws/emulator/9297/emulator_credentials
+aws s3 ls
+```
+
 ## Install
 
 Release downloads: a `.deb`, `.rpm` and `.apk` for amd64 and arm64, a Python wheel and a
@@ -129,11 +206,13 @@ proxy or an SSH tunnel across untrusted networks.
 ### Emulator credentials
 
 The service runs as the `clouddeck` user, which must be able to read the emulator home
-(credentials file and `ca.pem`). If that directory belongs to another user, either grant read
-access (`setfacl -R -m u:clouddeck:rX <dir>` plus `--x` on its parent directories), copy the
-CA and keys somewhere readable and set `ca_bundle`, `access_key_id` and
-`secret_access_key`, or, as a last resort, run the service as that user with
-`systemctl edit clouddeck` (`[Service]` `User=` and `ProtectHome=` lines).
+(credentials file and `ca.pem`). The AWS Emulator rewrites those files, readable only by its
+own user, each time it starts; the systemd drop-in in
+[Before you start](#before-you-start-an-emulator) step 3 re-grants access after every start.
+Alternatives: copy the CA and keys somewhere readable and set `ca_bundle`, `access_key_id` and
+`secret_access_key` (redo it after each emulator restart, since the keys change), or, as a
+last resort, run CloudDeck as the emulator's user with `systemctl edit clouddeck`
+(`[Service]` `User=` and `ProtectHome=` lines).
 
 ## Command line
 
