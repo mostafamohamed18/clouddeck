@@ -86,18 +86,17 @@
 
 - v0.1.0 released (2026-12-08): repo public; GitHub release published (9 assets);
   ghcr.io/mostafamohamed18/clouddeck:0.1.0 (amd64+arm64, public, verified anonymous pull + run).
-  PyPI name is clouddeck-console (clouddeck is taken by an unrelated project).
+  PyPI: clouddeck-console 0.1.0 published via trusted publishing (2026-12-09), verified
+  `pip install clouddeck-console` + `clouddeck --help`. Name clouddeck is taken, and
+  cloud-deck would be rejected as too similar to it.
 - Login fixed before release: console is gated before render; /api/meta requires login.
 
 ## Next
-1. PyPI: waiting for the user to add a pending trusted publisher on pypi.org
-   (project clouddeck-console, owner mostafamohamed18, repo clouddeck, workflow release.yml,
-   environment release). Then: `gh run rerun 48055615927 --failed` (only the pypi job).
-2. After the host reinstall: revoke the GitHub token used here (broad scopes), log in again;
+1. After the host reinstall: revoke the GitHub token used here (broad scopes), log in again;
    rebuild .tools/.venv from scratch and re-run the tests.
-3. E2E in CI: self-hosted runner labelled `clouddeck-e2e` + repo variables (see e2e.yml).
+2. E2E in CI: self-hosted runner labelled `clouddeck-e2e` + repo variables (see e2e.yml).
    The installed service now requires login, so E2E against it needs a login step.
-4. arm64 packages are built but not run on real hardware.
+3. arm64 packages are built but not run on real hardware.
 
 ## Ideas (need user OK)
 - DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls
