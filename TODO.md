@@ -84,20 +84,20 @@
 - Repo: private GitHub repo `clouddeck` on the user's account (created 2026-12-08), main pushed.
   CI green (lint + shellcheck, unit 3.11-3.14, UI build, notices, docker build + smoke).
 
-## Next (each needs the user's go-ahead)
-1. Release: a v* tag builds packages and makes a DRAFT GitHub release; PyPI/GHCR run only
-   if repo variables PUBLISH_PYPI / PUBLISH_GHCR are "true" (unset = off).
-   Before tagging: create the `release` environment (required reviewers need GitHub Pro/Team
-   for private repos; otherwise remove the publishing jobs you don't want), and register the
-   repo as a PyPI trusted publisher if PyPI is wanted. GitHub auto-creates a missing
-   environment WITHOUT protection, so don't tag before deciding.
-2. E2E in CI: register a self-hosted runner labelled `clouddeck-e2e` next to an emulator and
-   set CLOUDDECK_E2E_ENDPOINT / CLOUDDECK_E2E_EMULATOR_DIR repository variables.
-3. (done 2026-12-08) Console login enabled in the local config (user admin, bcrypt hash,
-   persistent session secret). E2E runs against the installed service now need a login.
-4. After the host reinstall: revoke the GitHub token used here (broad scopes) and log in again;
+- v0.1.0 released (2026-12-08): repo public; GitHub release published (9 assets);
+  ghcr.io/mostafamohamed18/clouddeck:0.1.0 (amd64+arm64, public, verified anonymous pull + run).
+  PyPI name is clouddeck-console (clouddeck is taken by an unrelated project).
+- Login fixed before release: console is gated before render; /api/meta requires login.
+
+## Next
+1. PyPI: waiting for the user to add a pending trusted publisher on pypi.org
+   (project clouddeck-console, owner mostafamohamed18, repo clouddeck, workflow release.yml,
+   environment release). Then: `gh run rerun 48055615927 --failed` (only the pypi job).
+2. After the host reinstall: revoke the GitHub token used here (broad scopes), log in again;
    rebuild .tools/.venv from scratch and re-run the tests.
-5. arm64 packages are built but not run (no emulation on this host).
+3. E2E in CI: self-hosted runner labelled `clouddeck-e2e` + repo variables (see e2e.yml).
+   The installed service now requires login, so E2E against it needs a login step.
+4. arm64 packages are built but not run on real hardware.
 
 ## Ideas (need user OK)
 - DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls
