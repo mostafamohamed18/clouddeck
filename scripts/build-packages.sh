@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build CloudDeck release artifacts locally into dist/:
-#   clouddeck-<v>-py3-none-any.whl, clouddeck-<v>.tar.gz   (Python, also for PyPI)
+#   clouddeck_console-<v>-py3-none-any.whl, .tar.gz       (Python, PyPI name clouddeck-console)
 #   wheelhouse-<arch>/                                     (offline deps for the packages)
 #   clouddeck_<v>_<arch>.deb / .rpm / .apk                  (via nfpm; Arch: packaging/arch)
 #
@@ -35,7 +35,7 @@ BUILDENV="$DIST/.buildenv"
 "$PY" -m venv "$BUILDENV"
 "$BUILDENV/bin/pip" install --quiet --upgrade pip build
 "$BUILDENV/bin/python" -m build --outdir "$DIST" backend
-WHEEL=$(ls "$DIST"/clouddeck-*.whl)
+WHEEL=$(ls "$DIST"/clouddeck_console-*.whl)
 VERSION=${VERSION:-$(basename "$WHEEL" | cut -d- -f2)}
 export VERSION
 echo "    version $VERSION"

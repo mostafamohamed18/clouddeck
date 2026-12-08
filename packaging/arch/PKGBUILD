@@ -24,19 +24,19 @@ makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel
 backup=('etc/clouddeck/config.toml' 'etc/clouddeck/clouddeck.env')
 install=clouddeck.install
 # The release sdist already contains the built web UI. For a local build from a
-# checkout, run scripts/build-packages.sh first and copy dist/clouddeck-$pkgver.tar.gz here.
-source=("clouddeck-$pkgver.tar.gz"
+# checkout, run scripts/build-packages.sh first and copy dist/clouddeck_console-$pkgver.tar.gz here.
+source=("clouddeck_console-$pkgver.tar.gz"
         'config.toml' 'clouddeck.env' 'clouddeck.service'
         'clouddeck.sysusers' 'clouddeck.tmpfiles')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 build() {
-  cd "clouddeck-$pkgver"
+  cd "clouddeck_console-$pkgver"
   python -m build --wheel --no-isolation
 }
 
 package() {
-  cd "clouddeck-$pkgver"
+  cd "clouddeck_console-$pkgver"
   python -m installer --destdir="$pkgdir" dist/*.whl
   install -Dm640 "$srcdir/config.toml"        "$pkgdir/etc/clouddeck/config.toml"
   install -Dm640 "$srcdir/clouddeck.env"      "$pkgdir/etc/clouddeck/clouddeck.env"

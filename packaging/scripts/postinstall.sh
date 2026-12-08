@@ -50,7 +50,7 @@ fi
 rm -rf "$VENV"
 "$PY" -m venv "$VENV"
 "$VENV/bin/python" -m pip install --quiet --no-index --find-links "$WHEELS" \
-	--disable-pip-version-check clouddeck
+	--disable-pip-version-check clouddeck-console
 ln -sf "$VENV/bin/clouddeck" /usr/bin/clouddeck
 
 # --- service -------------------------------------------------------------------------

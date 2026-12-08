@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { I18nProvider } from "@cloudscape-design/components/i18n";
 import enMessages from "@cloudscape-design/components/i18n/messages/all.en.json";
@@ -11,6 +12,7 @@ import ServiceHome from "./generic/ServiceHome";
 import AllServices from "./pages/AllServices";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
+import { api, type AuthMe } from "./api";
 import { plugins } from "./plugins";
 import "./plugins/all";
 import { Footer, TopBar } from "./shell/TopBar";
@@ -59,6 +61,26 @@ function Shell() {
   );
 }
 
+/** Before anything else loads, ask whether a login is needed; if so go to the login page,
+ *  so a logged-out visitor never sees the console frame. */
+function AuthGate({ children }: { children: ReactNode }) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    api
+      .get<AuthMe>("/api/auth/me")
+      .then((me) => {
+        if (me.authEnabled && !me.user) {
+          location.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+        } else {
+          setOk(true);
+        }
+      })
+      // Server unreachable: let the shell render and show its own error.
+      .catch(() => setOk(true));
+  }, []);
+  return ok ? <>{children}</> : null;
+}
+
 export default function App() {
   return (
     <I18nProvider locale="en" messages={[enMessages]}>
@@ -68,9 +90,11 @@ export default function App() {
           <Route
             path="*"
             element={
-              <AppProvider>
-                <Shell />
-              </AppProvider>
+              <AuthGate>
+                <AppProvider>
+                  <Shell />
+                </AppProvider>
+              </AuthGate>
             }
           />
         </Routes>

@@ -75,7 +75,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: mkdir pypi && cp dist/clouddeck-*.whl dist/clouddeck-*.tar.gz pypi/
+      - run: mkdir pypi && cp dist/clouddeck_console-*.whl dist/clouddeck_console-*.tar.gz pypi/
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: pypi/

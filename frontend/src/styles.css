@@ -525,6 +525,13 @@ body {
   max-width: 380px;
   margin: 10vh auto;
 }
+.cd-login-note {
+  margin-top: 24px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cd-text-2);
+  text-align: center;
+}
 
 /* options confirmed unsupported by the connected emulator */
 .cd-gap {

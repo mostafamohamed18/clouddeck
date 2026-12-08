@@ -65,13 +65,16 @@ loopback, and CloudDeck stays on 127.0.0.1. Plain Docker:
 docker run -d -p 127.0.0.1:3000:3000 \
   -e CLOUDDECK_ENDPOINT=https://emulator.example:9297 \
   -v /path/to/emulator/home:/emulator:ro -e CLOUDDECK_EMULATOR_DIR=/emulator \
-  ghcr.io/<owner>/clouddeck
+  ghcr.io/mostafamohamed18/clouddeck
 ```
 
 ### pip
 
+On PyPI the package is `clouddeck-console` (the name `clouddeck` belongs to an unrelated
+project); the command it installs is `clouddeck`.
+
 ```sh
-pipx install clouddeck      # or: python3 -m pip install clouddeck
+pipx install clouddeck-console      # or: python3 -m pip install clouddeck-console
 clouddeck serve --emulator-dir /path/to/emulator/home
 ```
 

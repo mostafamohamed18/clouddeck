@@ -35,7 +35,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     CLOUDDECK_PORT=3000
 
 COPY --from=wheel /wheels/*.whl /tmp/
-RUN pip install --no-cache-dir /tmp/clouddeck-*.whl && rm /tmp/*.whl \
+RUN pip install --no-cache-dir /tmp/clouddeck_console-*.whl && rm /tmp/*.whl \
  && groupadd --system --gid 10001 clouddeck \
  && useradd --system --uid 10001 --gid clouddeck --home-dir /var/lib/clouddeck --shell /usr/sbin/nologin clouddeck \
  && install -d -o clouddeck -g clouddeck -m 0750 /var/lib/clouddeck \

@@ -76,8 +76,8 @@ done
 # --- what to install -----------------------------------------------------------------
 if [ -f "$SRC" ]; then                                   # a wheel file
 	PIPARGS="$SRC"
-elif ls "$SRC"/clouddeck-*.whl >/dev/null 2>&1; then     # a wheelhouse (offline)
-	PIPARGS="--no-index --find-links $SRC clouddeck"
+elif ls "$SRC"/clouddeck_console-*.whl >/dev/null 2>&1; then     # a wheelhouse (offline)
+	PIPARGS="--no-index --find-links $SRC clouddeck-console"
 elif [ -f "$SRC/backend/pyproject.toml" ]; then          # a source checkout
 	[ -f "$SRC/backend/clouddeck/static/index.html" ] ||
 		die "the web UI is not built: run 'cd frontend && npm ci && npm run build' first"

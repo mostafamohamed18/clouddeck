@@ -99,6 +99,11 @@ export interface EndpointInfo {
   type: string;
   region: string;
 }
+/** GET /api/auth/me: the only API answered before login. */
+export interface AuthMe {
+  authEnabled: boolean;
+  user: string | null;
+}
 export interface Meta {
   version: string;
   readOnly: boolean;

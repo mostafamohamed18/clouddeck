@@ -236,11 +236,7 @@ def create_app(settings: Settings) -> FastAPI:
         if path.startswith("/api/"):
             if req.method not in ("GET", "HEAD", "OPTIONS") and req.headers.get(CSRF_HEADER) != "1":
                 return JSONResponse(error_body("CsrfHeaderMissing", "missing X-CloudDeck header", 403), 403)
-            if (
-                settings.auth.enabled
-                and path not in ("/api/auth/login", "/api/auth/me", "/api/meta")
-                and not session_user(req)
-            ):
+            if settings.auth.enabled and path not in ("/api/auth/login", "/api/auth/me") and not session_user(req):
                 return JSONResponse(error_body("Unauthenticated", "login required", 401), 401)
         resp = await call_next(req)
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")

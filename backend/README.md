@@ -5,7 +5,7 @@ local emulator from a browser. Generic pages for every service in the API models
 hand-built pages for 21 services (S3, EC2, IAM, DynamoDB, Lambda, SQS, SNS and more).
 
 ```sh
-pipx install clouddeck
+pipx install clouddeck-console
 clouddeck serve --emulator-dir /path/to/emulator/home   # then open http://127.0.0.1:3000
 ```
 

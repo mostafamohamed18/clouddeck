@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Alert from "@cloudscape-design/components/alert";
 import Button from "@cloudscape-design/components/button";
 import Container from "@cloudscape-design/components/container";
@@ -7,7 +7,7 @@ import FormField from "@cloudscape-design/components/form-field";
 import Header from "@cloudscape-design/components/header";
 import Input from "@cloudscape-design/components/input";
 import SpaceBetween from "@cloudscape-design/components/space-between";
-import { api } from "../api";
+import { api, type AuthMe } from "../api";
 import { Logo } from "../shell/Logo";
 
 /** Login for CloudDeck's own optional access control (a local username/password from
@@ -17,13 +17,25 @@ export default function Login() {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const next = () => {
+    const n = new URLSearchParams(location.search).get("next");
+    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
+  };
+  // Already logged in, or no login configured: nothing to do here.
+  useEffect(() => {
+    api
+      .get<AuthMe>("/api/auth/me")
+      .then((me) => {
+        if (!me.authEnabled || me.user) location.replace(next());
+      })
+      .catch(() => undefined);
+  }, []);
   const submit = async () => {
     setBusy(true);
     setErr(null);
     try {
       await api.post("/api/auth/login", { username: user, password: pw });
-      const next = new URLSearchParams(location.search).get("next");
-      location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      location.assign(next());
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -56,6 +68,10 @@ export default function Login() {
           </Container>
         </Form>
       </form>
+      <p className="cd-login-note">
+        Not affiliated with or endorsed by Amazon Web Services. Amazon Web Services and AWS are
+        trademarks of Amazon.com, Inc.
+      </p>
     </div>
   );
 }

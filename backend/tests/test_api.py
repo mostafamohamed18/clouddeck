@@ -111,9 +111,14 @@ def test_auth(client):
     h = bcrypt.hashpw(b"pw", bcrypt.gensalt(4)).decode()
     c, _ = client({"CLOUDDECK_AUTH": f"me:{h}"})
     assert c.get("/api/services").status_code == 401
+    # Nothing about the server or its emulator endpoints before login; only "am I logged in".
+    assert c.get("/api/meta").status_code == 401
+    assert c.get("/api/auth/me").json() == {"authEnabled": True, "user": None}
     assert c.post("/api/auth/login", json={"username": "me", "password": "bad"}, headers=H).status_code == 401
     assert c.post("/api/auth/login", json={"username": "me", "password": "pw"}, headers=H).status_code == 200
     assert c.get("/api/services").status_code == 200
+    assert c.get("/api/meta").status_code == 200
+    assert c.get("/api/auth/me").json() == {"authEnabled": True, "user": "me"}
 
 
 def test_feature_level_501_does_not_mark_operation_unsupported(client):
