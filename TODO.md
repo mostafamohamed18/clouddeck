@@ -93,7 +93,8 @@
    environment WITHOUT protection, so don't tag before deciding.
 2. E2E in CI: register a self-hosted runner labelled `clouddeck-e2e` next to an emulator and
    set CLOUDDECK_E2E_ENDPOINT / CLOUDDECK_E2E_EMULATOR_DIR repository variables.
-3. Turn on the console login (auth) since it listens on the LAN.
+3. (done 2026-12-08) Console login enabled in the local config (user admin, bcrypt hash,
+   persistent session secret). E2E runs against the installed service now need a login.
 4. After the host reinstall: revoke the GitHub token used here (broad scopes) and log in again;
    rebuild .tools/.venv from scratch and re-run the tests.
 5. arm64 packages are built but not run (no emulation on this host).
