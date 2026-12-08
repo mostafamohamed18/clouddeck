@@ -81,18 +81,21 @@
   earlier run had a one-off failure in "services menu filters and navigates"; 24 repeats and a
   full rerun passed). Dev server on :3000 stopped; its learned feature gaps copied over.
 
-## On hold (user instruction, host was compromised)
-- User approved (2026-12-08) going ahead before the reinstall: install gh + nfpm, private repo
-  `clouddeck` on their account, push, build, install the .deb. GHCR/PyPI still need approval.
+- Repo: private GitHub repo `clouddeck` on the user's account (created 2026-12-08), main pushed.
+  CI green (lint + shellcheck, unit 3.11-3.14, UI build, notices, docker build + smoke).
 
-## Next (only after the user confirms the host was reinstalled)
-1. Fresh checkout: review `git log -p`; delete and re-fetch .tools/ and .venv/.
-2. Set the release version in backend/clouddeck/__init__.py and CHANGELOG.md (release.yml
-   requires tag == version).
-3. Build locally: `scripts/build-packages.sh` (needs nfpm: a global tool, ask before
-   installing) and `docker buildx build`. Smoke-test the .deb in a throwaway container.
-5. Repo creation, push, GHCR/PyPI: only with explicit approval. Configure the `release`
-   environment with required reviewers and PyPI trusted publishing first.
+## Next (each needs the user's go-ahead)
+1. Release v0.1.0: pushing the tag runs release.yml (draft GitHub release, PyPI, GHCR).
+   Before tagging: create the `release` environment (required reviewers need GitHub Pro/Team
+   for private repos; otherwise remove the publishing jobs you don't want), and register the
+   repo as a PyPI trusted publisher if PyPI is wanted. GitHub auto-creates a missing
+   environment WITHOUT protection, so don't tag before deciding.
+2. E2E in CI: register a self-hosted runner labelled `clouddeck-e2e` next to an emulator and
+   set CLOUDDECK_E2E_ENDPOINT / CLOUDDECK_E2E_EMULATOR_DIR repository variables.
+3. Turn on the console login (auth) since it listens on the LAN.
+4. After the host reinstall: revoke the GitHub token used here (broad scopes) and log in again;
+   rebuild .tools/.venv from scratch and re-run the tests.
+5. arm64 packages are built but not run (no emulation on this host).
 
 ## Ideas (need user OK)
 - DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls
