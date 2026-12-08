@@ -1,0 +1,11 @@
+post_install() {
+  echo "CloudDeck listens on 127.0.0.1:3000 by default."
+  echo "Review /etc/clouddeck/config.toml, run 'clouddeck doctor', then:"
+  echo "  systemctl enable --now clouddeck"
+}
+post_upgrade() {
+  systemctl try-restart clouddeck.service >/dev/null 2>&1 || true
+}
+pre_remove() {
+  systemctl disable --now clouddeck.service >/dev/null 2>&1 || true
+}

@@ -1,0 +1,46 @@
+# Maintainer: CloudDeck contributors
+# Arch Linux package built from the release sdist, installed into the system Python
+# with Arch's own python-* dependencies (no bundled virtualenv).
+#   makepkg -si          (after setting pkgver and the sha256sum for the release)
+pkgname=clouddeck
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Open-source web console for AWS-compatible emulators (not affiliated with AWS)"
+arch=('any')
+url="${CLOUDDECK_HOMEPAGE:-}"
+license=('Apache-2.0')
+depends=(
+  'python>=3.10'
+  'python-fastapi'
+  'uvicorn'
+  'python-boto3'
+  'python-botocore'
+  'python-httpx'
+  'python-bcrypt'
+  'python-itsdangerous'
+  'python-multipart'
+)
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+backup=('etc/clouddeck/config.toml' 'etc/clouddeck/clouddeck.env')
+install=clouddeck.install
+# The release sdist already contains the built web UI. For a local build from a
+# checkout, run scripts/build-packages.sh first and copy dist/clouddeck-$pkgver.tar.gz here.
+source=("clouddeck-$pkgver.tar.gz"
+        'config.toml' 'clouddeck.env' 'clouddeck.service'
+        'clouddeck.sysusers' 'clouddeck.tmpfiles')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  cd "clouddeck-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "clouddeck-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm640 "$srcdir/config.toml"        "$pkgdir/etc/clouddeck/config.toml"
+  install -Dm640 "$srcdir/clouddeck.env"      "$pkgdir/etc/clouddeck/clouddeck.env"
+  install -Dm644 "$srcdir/clouddeck.service"  "$pkgdir/usr/lib/systemd/system/clouddeck.service"
+  install -Dm644 "$srcdir/clouddeck.sysusers" "$pkgdir/usr/lib/sysusers.d/clouddeck.conf"
+  install -Dm644 "$srcdir/clouddeck.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/clouddeck.conf"
+}

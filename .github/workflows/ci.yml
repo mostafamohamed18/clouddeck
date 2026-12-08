@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check . && ruff format --check .
+      - name: shellcheck
+        run: shellcheck -s sh install.sh packaging/scripts/*.sh packaging/openrc/clouddeck && shellcheck scripts/build-packages.sh
+
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e "backend[dev]"
+      - run: pytest -q
+        working-directory: backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-ui
+          path: backend/clouddeck/static
+          retention-days: 7
+
+  notices:
+    # THIRD_PARTY_NOTICES.md must match the dependencies that ship.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --omit=dev
+        working-directory: frontend
+      - run: pip install ./backend packaging
+      - run: python scripts/gen_notices.py > THIRD_PARTY_NOTICES.md && git diff --exit-code THIRD_PARTY_NOTICES.md
+        continue-on-error: true  # dependency drift is reported, not fatal; refresh before a release
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: clouddeck:ci
+      - name: smoke test
+        run: |
+          docker run -d --name cd -p 127.0.0.1:3000:3000 clouddeck:ci
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ | grep -qi '<div id="root"'
+          docker exec cd clouddeck version
+          docker rm -f cd

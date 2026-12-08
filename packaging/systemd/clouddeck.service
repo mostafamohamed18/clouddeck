@@ -1,0 +1,43 @@
+[Unit]
+Description=CloudDeck web console for AWS-compatible emulators
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=clouddeck
+Group=clouddeck
+Environment=CLOUDDECK_CONFIG=/etc/clouddeck/config.toml
+Environment=CLOUDDECK_STATE_DIR=/var/lib/clouddeck
+EnvironmentFile=-/etc/clouddeck/clouddeck.env
+ExecStart=/usr/bin/clouddeck serve
+Restart=on-failure
+RestartSec=3
+StateDirectory=clouddeck
+StateDirectoryMode=0750
+
+# Hardening. To read an emulator home owned by another user, prefer giving the
+# clouddeck user read access to it (group or ACL) over running as that user; see README.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

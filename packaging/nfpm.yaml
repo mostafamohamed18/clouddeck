@@ -1,0 +1,66 @@
+# nfpm config for .deb, .rpm and .apk packages (Arch: packaging/arch/PKGBUILD).
+# Build with scripts/build-packages.sh (it prepares dist/wheelhouse-$ARCH first).
+#   VERSION=0.1.0 ARCH=amd64 nfpm pkg --config packaging/nfpm.yaml --packager deb --target dist/
+name: clouddeck
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: 1
+section: web
+priority: optional
+maintainer: CloudDeck contributors
+description: |
+  Open-source web console for AWS-compatible emulators.
+  Browse and manage resources in local AWS-compatible emulators from a browser.
+  Not affiliated with or endorsed by Amazon Web Services.
+vendor: CloudDeck
+homepage: ${CLOUDDECK_HOMEPAGE}
+license: Apache-2.0
+
+contents:
+  # Offline wheelhouse: clouddeck plus every runtime dependency for CPython 3.10-3.14.
+  - src: dist/wheelhouse-${ARCH}/
+    dst: /opt/clouddeck/wheels/
+  - src: packaging/config.toml
+    dst: /etc/clouddeck/config.toml
+    type: config|noreplace
+    file_info: { mode: 0640 }
+  - src: packaging/clouddeck.env
+    dst: /etc/clouddeck/clouddeck.env
+    type: config|noreplace
+    file_info: { mode: 0640 }
+  - src: LICENSE
+    dst: /usr/share/doc/clouddeck/LICENSE
+  - src: THIRD_PARTY_NOTICES.md
+    dst: /usr/share/doc/clouddeck/THIRD_PARTY_NOTICES.md
+  - src: README.md
+    dst: /usr/share/doc/clouddeck/README.md
+
+  - src: packaging/systemd/clouddeck.service
+    dst: /usr/lib/systemd/system/clouddeck.service
+    packager: deb
+  - src: packaging/systemd/clouddeck.service
+    dst: /usr/lib/systemd/system/clouddeck.service
+    packager: rpm
+  - src: packaging/openrc/clouddeck
+    dst: /etc/init.d/clouddeck
+    file_info: { mode: 0755 }
+    packager: apk
+
+scripts:
+  postinstall: packaging/scripts/postinstall.sh
+  preremove: packaging/scripts/preremove.sh
+  postremove: packaging/scripts/postremove.sh
+
+overrides:
+  deb:
+    depends: ["python3 (>= 3.10)", "python3-venv", "adduser | passwd"]
+  rpm:
+    depends: ["python3 >= 3.10", "shadow-utils"]
+  apk:
+    depends: ["python3", "openrc"]
+
+rpm:
+  group: Applications/Internet
+  summary: Web console for AWS-compatible emulators

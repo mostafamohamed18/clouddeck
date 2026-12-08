@@ -52,18 +52,35 @@
   add it), ECS awsvpc services/tasks need subnets + security groups (dialogs now ask), KMS blobs
   come back as text or base64, test IDs colliding with Tabs ids.
 
+- Phase 4 files written (nothing built or published): Dockerfile + compose.yaml + .env.example,
+  packaging/ (nfpm.yaml for deb/rpm/apk, config.toml template, clouddeck.env, systemd unit,
+  OpenRC script, install/remove scripts, Arch PKGBUILD with sysusers/tmpfiles),
+  scripts/build-packages.sh (local build: UI, wheel+sdist, offline wheelhouse per arch for
+  CPython 3.10-3.14, nfpm packages, SHA256SUMS), scripts/gen_notices.py, install.sh,
+  .github/workflows (ci: lint+shellcheck, unit 3.10-3.13, UI build, notices drift, docker
+  smoke; e2e: self-hosted runner `clouddeck-e2e`; release: tag v* -> packages, draft GitHub
+  release, PyPI trusted publishing, GHCR multi-arch, all behind the `release` environment),
+  LICENSE, NOTICE, CHANGELOG, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, README (+ PyPI README).
+  Checked: shell syntax, YAML parses, config template and install.sh-generated config load
+  through clouddeck's own parser, ruff, 29 unit tests. Dependency change: plain `uvicorn`
+  instead of `uvicorn[standard]` (fewer compiled wheels to bundle; extras were unused).
+
 ## On hold (user instruction, host was compromised)
 - Do NOT build release packages, install the .deb, create a repo or push anything until the
   user confirms the system has been reinstalled.
 
-## Next
-1. Phase 4 files only (no building, no publishing): Dockerfile (multi-arch), compose, nfpm
-   config (deb/rpm/apk), Arch PKGBUILD, systemd + OpenRC units, /etc/clouddeck config template,
-   install.sh, GitHub Actions (lint, unit, E2E, release), LICENSE (Apache-2.0), CHANGELOG,
-   CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, README with the disclaimer.
-2. After the reinstall is confirmed: build artifacts locally, then Phase 5 (.deb install;
-   ask first).
-
+## Next (only after the user confirms the host was reinstalled)
+1. Fresh checkout: review `git log -p`; delete and re-fetch .tools/ and .venv/.
+2. Set the release version in backend/clouddeck/__init__.py and CHANGELOG.md (release.yml
+   requires tag == version).
+3. Build locally: `scripts/build-packages.sh` (needs nfpm: a global tool, ask before
+   installing) and `docker buildx build`. Smoke-test the .deb in a throwaway container.
+4. Phase 5 (ask first): install the .deb with host 0.0.0.0, port 3000, allowed hosts and
+   emulator dir from the user's instructions (local config only). The emulator dir is under
+   /root, so the `clouddeck` user cannot read it: pick ACL, copied creds/CA, or User=root
+   drop-in with the user (README "Emulator credentials").
+5. Repo creation, push, GHCR/PyPI: only with explicit approval. Configure the `release`
+   environment with required reviewers and PyPI trusted publishing first.
 
 ## Ideas (need user OK)
 - DryRun probe of every EC2 option to find unsupported options up front (thousands of write calls

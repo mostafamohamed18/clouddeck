@@ -1,0 +1,62 @@
+# CloudDeck configuration (/etc/clouddeck/config.toml)
+#
+# Precedence, highest first: command-line flags > CLOUDDECK_* environment variables
+# (e.g. in /etc/clouddeck/clouddeck.env) > this file > built-in defaults.
+# After editing:  sudo systemctl restart clouddeck   (OpenRC: sudo rc-service clouddeck restart)
+# Check it with:  clouddeck doctor
+
+[server]
+# Address to listen on. The default is loopback only; nothing outside this machine can
+# connect. To reach the console from other machines set "0.0.0.0" (or one interface's
+# address), list the names you will type in the browser under allowed_hosts, and
+# strongly consider enabling [auth] below.
+host = "127.0.0.1"
+port = 3000
+
+# Host header values accepted (DNS-rebinding protection). Loopback names are always
+# allowed. Example: ["myserver", "192.0.2.10"]
+allowed_hosts = []
+
+# Refuse every mutating call (create, update, delete, invoke).
+read_only = false
+
+log_level = "info"
+
+# Where CloudDeck stores what it learns (e.g. emulator feature gaps).
+# The packaged service sets CLOUDDECK_STATE_DIR=/var/lib/clouddeck.
+# state_dir = "/var/lib/clouddeck"
+
+[aws]
+default_region = "us-east-1"
+
+# Emulator endpoints. With no [endpoints.*] table CloudDeck uses one endpoint named
+# "default" at the AWS Emulator's documented default address, https://127.0.0.1:9297,
+# and detects the emulator type automatically.
+#
+# default_endpoint = "local"
+#
+# [endpoints.local]
+# url = "https://127.0.0.1:9297"
+# type = "auto"            # auto | aws-emulator | localstack | ministack | floci | moto | generic
+# # AWS Emulator home directory: credentials (emulator_credentials) and the CA (ca.pem)
+# # are read from here. The service user must be able to read it.
+# emulator_dir = "/path/to/emulator/home"
+# # Or give them explicitly:
+# # ca_bundle = "/path/to/ca.pem"
+# # access_key_id = "test"
+# # secret_access_key = "test"
+# # region = "us-east-1"
+# verify_tls = true
+#
+# [endpoints.localstack]
+# url = "http://127.0.0.1:4566"
+# type = "localstack"
+
+[auth]
+# Optional single-user login. Create a hash with:  clouddeck config hash-password
+# These are credentials for this console only, never AWS account credentials.
+enabled = false
+# username = "admin"
+# password_hash = "$2b$12$..."
+# session_hours = 12
+# session_secret = ""    # random per start if unset (logins end on restart)

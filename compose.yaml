@@ -1,0 +1,29 @@
+# CloudDeck with Docker Compose.
+#
+# Copy .env.example to .env and set EMULATOR_DIR (the emulator's home directory, mounted
+# read-only so CloudDeck can read its credentials and CA). Then:  docker compose up -d
+#
+# Host networking (Linux) lets the container reach an emulator listening on the host's
+# loopback with the same address and TLS name it was issued for, and keeps CloudDeck
+# itself on loopback unless you change CLOUDDECK_HOST.
+services:
+  clouddeck:
+    image: ${CLOUDDECK_IMAGE:-clouddeck:dev}
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      CLOUDDECK_HOST: ${CLOUDDECK_HOST:-127.0.0.1}
+      CLOUDDECK_PORT: ${CLOUDDECK_PORT:-3000}
+      CLOUDDECK_ALLOWED_HOSTS: ${CLOUDDECK_ALLOWED_HOSTS:-}
+      CLOUDDECK_ENDPOINT: ${CLOUDDECK_ENDPOINT:-https://127.0.0.1:9297}
+      CLOUDDECK_EMULATOR_DIR: /emulator
+      CLOUDDECK_AUTH: ${CLOUDDECK_AUTH:-}
+    volumes:
+      - ${EMULATOR_DIR:?set EMULATOR_DIR in .env}:/emulator:ro
+      - clouddeck-state:/var/lib/clouddeck
+    # The emulator directory is often readable only by its owner; run as that uid if so.
+    user: ${CLOUDDECK_UID:-10001}:${CLOUDDECK_GID:-10001}
+
+volumes:
+  clouddeck-state:

@@ -1,0 +1,4 @@
+d /var/lib/clouddeck 0750 clouddeck clouddeck -
+z /etc/clouddeck 0750 root clouddeck -
+z /etc/clouddeck/config.toml 0640 root clouddeck -
+z /etc/clouddeck/clouddeck.env 0640 root clouddeck -

@@ -1,0 +1,14 @@
+.git
+.venv
+.tools
+.ruff_cache
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/*.egg-info
+backend/clouddeck/static
+frontend/test-results
+frontend/playwright-report
+frontend/*.tsbuildinfo
+dist
+build

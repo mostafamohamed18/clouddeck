@@ -1,0 +1,3 @@
+include README.md LICENSE
+recursive-include clouddeck/data *.json
+recursive-include clouddeck/static *

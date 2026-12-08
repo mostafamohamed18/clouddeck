@@ -1,0 +1,64 @@
+name: E2E
+
+# The browser suite drives a real emulator. It runs on a self-hosted runner labelled
+# `clouddeck-e2e` that has an emulator running; configure it with repository variables:
+#   CLOUDDECK_E2E_ENDPOINT      emulator URL (e.g. https://127.0.0.1:9297)
+#   CLOUDDECK_E2E_EMULATOR_DIR  emulator home with credentials and CA
+# Tests create resources prefixed `cd-e2e-` and delete them when they finish.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: [self-hosted, linux, clouddeck-e2e]
+    timeout-minutes: 45
+    env:
+      CLOUDDECK_ENDPOINT: ${{ vars.CLOUDDECK_E2E_ENDPOINT }}
+      CLOUDDECK_EMULATOR_DIR: ${{ vars.CLOUDDECK_E2E_EMULATOR_DIR }}
+      CLOUDDECK_PORT: "3900"
+      CLOUDDECK_STATE_DIR: ${{ runner.temp }}/clouddeck-state
+      CLOUDDECK_E2E_URL: http://127.0.0.1:3900
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund && npm run build && npx playwright install chromium)
+          python -m venv .venv && .venv/bin/pip install -q ./backend
+      - name: start CloudDeck
+        run: |
+          .venv/bin/clouddeck doctor
+          nohup .venv/bin/clouddeck serve > "$RUNNER_TEMP/clouddeck.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/clouddeck.pid"
+          for i in $(seq 30); do curl -fsS "$CLOUDDECK_E2E_URL/" >/dev/null && break; sleep 1; done
+      - name: playwright
+        run: npx playwright test --workers=1
+        working-directory: frontend
+        env:
+          CI: "1"
+      - name: stop CloudDeck
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/clouddeck.pid")" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            ${{ runner.temp }}/clouddeck.log
+          retention-days: 14

@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+# CloudDeck web console for AWS-compatible emulators.
+# Overrides: /etc/conf.d/clouddeck (shell variables) and /etc/clouddeck/clouddeck.env.
+
+name="clouddeck"
+description="CloudDeck web console for AWS-compatible emulators"
+command="/usr/bin/clouddeck"
+command_args="serve"
+command_user="${CLOUDDECK_USER:-clouddeck}:${CLOUDDECK_GROUP:-clouddeck}"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/clouddeck/clouddeck.log"
+error_log="/var/log/clouddeck/clouddeck.log"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	checkpath -d -m 0750 -o "${command_user}" /var/lib/clouddeck /var/log/clouddeck
+	export CLOUDDECK_CONFIG="${CLOUDDECK_CONFIG:-/etc/clouddeck/config.toml}"
+	export CLOUDDECK_STATE_DIR="${CLOUDDECK_STATE_DIR:-/var/lib/clouddeck}"
+	if [ -r /etc/clouddeck/clouddeck.env ]; then
+		set -a
+		. /etc/clouddeck/clouddeck.env
+		set +a
+	fi
+}
