@@ -26,4 +26,5 @@ First release.
   optional bcrypt-protected login, read-only mode.
 - `clouddeck serve | doctor | version | config` command line.
 - Packages: .deb, .rpm, .apk (systemd or OpenRC), Arch PKGBUILD, a container image for
-  amd64 and arm64, a Python wheel, and a generic `install.sh`.
+  amd64 and arm64, a Python wheel, and a generic `install.sh`. Requires Python 3.11+.
+  Install-tested on Debian 12 and 13, Ubuntu 24.04, Fedora and Alpine (amd64).

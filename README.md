@@ -33,7 +33,8 @@ sudo dnf install ./clouddeck-<version>-1.x86_64.rpm   # Fedora / RHEL / openSUSE
 sudo apk add --allow-untrusted ./clouddeck_<version>_x86_64.apk   # Alpine (OpenRC)
 ```
 
-The package needs Python 3.10 or newer from the distribution and installs everything else
+The package needs Python 3.11 or newer from the distribution (Ubuntu 24.04+, Debian 12+, Fedora,
+RHEL 9+, Alpine 3.19+) and installs everything else
 from bundled wheels, offline, into `/opt/clouddeck/venv`. It creates a `clouddeck` system
 user and a service, but does not start it. Then:
 

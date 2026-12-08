@@ -65,13 +65,13 @@ fi
 
 # --- python ------------------------------------------------------------------------
 PY=""
-for c in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+for c in python3.14 python3.13 python3.12 python3.11 python3; do
 	if command -v "$c" >/dev/null 2>&1 &&
-		"$c" -c 'import sys, venv; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+		"$c" -c 'import sys, venv; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
 		PY=$(command -v "$c"); break
 	fi
 done
-[ -n "$PY" ] || die "Python 3.10+ with the venv module is required (Debian/Ubuntu: python3-venv)"
+[ -n "$PY" ] || die "Python 3.11+ with the venv module is required (Debian/Ubuntu: python3-venv)"
 
 # --- what to install -----------------------------------------------------------------
 if [ -f "$SRC" ]; then                                   # a wheel file

@@ -56,8 +56,8 @@
   packaging/ (nfpm.yaml for deb/rpm/apk, config.toml template, clouddeck.env, systemd unit,
   OpenRC script, install/remove scripts, Arch PKGBUILD with sysusers/tmpfiles),
   scripts/build-packages.sh (local build: UI, wheel+sdist, offline wheelhouse per arch for
-  CPython 3.10-3.14, nfpm packages, SHA256SUMS), scripts/gen_notices.py, install.sh,
-  .github/workflows (ci: lint+shellcheck, unit 3.10-3.13, UI build, notices drift, docker
+  CPython 3.11-3.14, nfpm packages, SHA256SUMS), scripts/gen_notices.py, install.sh,
+  .github/workflows (ci: lint+shellcheck, unit 3.11-3.14, UI build, notices drift, docker
   smoke; e2e: self-hosted runner `clouddeck-e2e`; release: tag v* -> packages, draft GitHub
   release, PyPI trusted publishing, GHCR multi-arch, all behind the `release` environment),
   LICENSE, NOTICE, CHANGELOG, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, README (+ PyPI README).
@@ -65,9 +65,17 @@
   through clouddeck's own parser, ruff, 29 unit tests. Dependency change: plain `uvicorn`
   instead of `uvicorn[standard]` (fewer compiled wheels to bundle; extras were unused).
 
+- Release 0.1.0 built locally (dist/, not committed): deb/rpm/apk for amd64+arm64, wheel, sdist.
+  Install-tested in throwaway containers: Debian 12/13, Ubuntu 24.04, Fedora, Alpine (amd64);
+  Ubuntu 22.04 (Python 3.10) is refused cleanly by the dependency. arm64 not run (no qemu).
+  Fixes found by testing: nfpm doesn't expand ${ARCH} in paths; pip --platform needs every
+  compatible tag (pydantic-core ships manylinux_2_17/musllinux_1_1); pydantic>=2 required
+  (pip silently fell back to pydantic 1); minimum Python is now 3.11 (FastAPI dropped 3.10);
+  postinstall picks a Python the bundled wheels support; rpm requires one (rich dependency).
+
 ## On hold (user instruction, host was compromised)
-- Do NOT build release packages, install the .deb, create a repo or push anything until the
-  user confirms the system has been reinstalled.
+- User approved (2026-12-08) going ahead before the reinstall: install gh + nfpm, private repo
+  `clouddeck` on their account, push, build, install the .deb. GHCR/PyPI still need approval.
 
 ## Next (only after the user confirms the host was reinstalled)
 1. Fresh checkout: review `git log -p`; delete and re-fetch .tools/ and .venv/.

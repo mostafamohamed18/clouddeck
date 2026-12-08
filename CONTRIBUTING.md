@@ -13,7 +13,7 @@ Thanks for helping. Bug reports, fixes and new service pages are all welcome.
 
 ## Development setup
 
-Requirements: Python 3.10+, Node.js 20+ and an emulator to talk to.
+Requirements: Python 3.11+, Node.js 20+ and an emulator to talk to.
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e "backend[dev]"

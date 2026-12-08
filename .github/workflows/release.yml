@@ -26,7 +26,7 @@ jobs:
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != version $v"; exit 1; }
       - name: install nfpm
         run: |
-          NFPM=2.41.1
+          NFPM=2.49.0
           curl -fsSLo nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v${NFPM}/nfpm_${NFPM}_amd64.deb"
           sudo dpkg -i nfpm.deb
       - name: build packages

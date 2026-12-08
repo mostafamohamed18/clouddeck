@@ -19,7 +19,7 @@ homepage: ${CLOUDDECK_HOMEPAGE}
 license: Apache-2.0
 
 contents:
-  # Offline wheelhouse: clouddeck plus every runtime dependency for CPython 3.10-3.14.
+  # Offline wheelhouse: clouddeck plus every runtime dependency for CPython 3.11-3.14.
   - src: dist/wheelhouse-${ARCH}/
     dst: /opt/clouddeck/wheels/
   - src: packaging/config.toml
@@ -55,9 +55,12 @@ scripts:
 
 overrides:
   deb:
-    depends: ["python3 (>= 3.10)", "python3-venv", "adduser | passwd"]
+    depends: ["python3 (>= 3.11)", "python3-venv", "adduser | passwd"]
   rpm:
-    depends: ["python3 >= 3.10", "shadow-utils"]
+    # Rich dependency: a system python3 in the supported range, or a parallel python3.1x.
+    depends:
+      - "((python3 >= 3.11 with python3 < 3.15) or python3.14 or python3.13 or python3.12)"
+      - "shadow-utils"
   apk:
     depends: ["python3", "openrc"]
 

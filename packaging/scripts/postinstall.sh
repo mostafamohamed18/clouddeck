@@ -31,15 +31,19 @@ chmod 0640 /etc/clouddeck/config.toml 2>/dev/null || true
 	&& chmod 0640 /etc/clouddeck/clouddeck.env
 
 # --- python virtualenv ---------------------------------------------------------------
+# Pick the newest Python the bundled wheels support (they carry compiled code built per
+# CPython version, e.g. pydantic_core-*-cp313-*), so a too-new system python3 is skipped.
 PY=""
-for c in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
-	if command -v "$c" >/dev/null 2>&1 &&
-		"$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+for c in python3.14 python3.13 python3.12 python3.11 python3; do
+	command -v "$c" >/dev/null 2>&1 || continue
+	tag=$("$c" -c 'import sys; print("cp%d%d" % sys.version_info[:2])' 2>/dev/null) || continue
+	if ls "$WHEELS"/pydantic_core-*-"$tag"-*.whl >/dev/null 2>&1; then
 		PY=$(command -v "$c"); break
 	fi
 done
 if [ -z "$PY" ]; then
-	echo "clouddeck: Python 3.10 or newer is required (python3 not found)" >&2
+	supported=$(ls "$WHEELS"/pydantic_core-*.whl 2>/dev/null | sed -E 's/.*-cp([0-9])([0-9]+)-.*/\1.\2/' | sort -uV | tr '\n' ' ')
+	echo "clouddeck: no supported Python found. Install one of: ${supported}(e.g. package python3.13)" >&2
 	exit 1
 fi
 # Rebuilt from scratch on every install/upgrade so it always matches the bundled wheels.

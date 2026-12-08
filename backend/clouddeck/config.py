@@ -10,15 +10,10 @@ Nothing environment-specific lives in this file: the defaults are generic
 from __future__ import annotations
 
 import os
-import sys
+import tomllib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover
-    import tomli as tomllib
 
 DEFAULT_CONFIG_FILE = "/etc/clouddeck/config.toml"
 BACKEND_TYPES = ("auto", "aws-emulator", "localstack", "ministack", "floci", "moto", "generic")

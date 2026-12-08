@@ -2,7 +2,7 @@
 # Build CloudDeck release artifacts locally into dist/:
 #   clouddeck-<v>-py3-none-any.whl, clouddeck-<v>.tar.gz   (Python, also for PyPI)
 #   wheelhouse-<arch>/                                     (offline deps for the packages)
-#   clouddeck_<v>_<arch>.deb / .rpm / .apk / .pkg.tar.zst   (via nfpm)
+#   clouddeck_<v>_<arch>.deb / .rpm / .apk                  (via nfpm; Arch: packaging/arch)
 #
 # Needs: python3 (with venv), node + npm, nfpm (https://nfpm.goreleaser.com).
 # Nothing is uploaded or installed; publishing is a separate, manual step.
@@ -15,11 +15,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DIST="$ROOT/dist"
 ARCHES=${ARCHES:-"amd64 arm64"}
-PYVERS=${PYVERS:-"3.10 3.11 3.12 3.13 3.14"}
+PYVERS=${PYVERS:-"3.11 3.12 3.13 3.14"}
 PACKAGERS=${PACKAGERS:-"deb rpm apk"}   # Arch: packaging/arch/PKGBUILD
 # Project URL for package metadata; CI sets it from the repository. Empty is fine locally.
 export CLOUDDECK_HOMEPAGE=${CLOUDDECK_HOMEPAGE:-}
 PY=${PYTHON:-python3}
+export PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
 need() { command -v "$1" >/dev/null || { echo "missing tool: $1" >&2; exit 1; }; }
 need "$PY"; need npm; need nfpm
@@ -50,25 +51,38 @@ for ARCH in $ARCHES; do
 	cp "$WHEEL" "$WH/"
 	echo "==> wheelhouse $ARCH"
 	for V in $PYVERS; do
-		for PLAT in manylinux2014_$M manylinux_2_28_$M musllinux_1_2_$M; do
+		# pip matches --platform tags exactly, so list each libc's compatible family:
+		# glibc (Debian, Ubuntu, Fedora, ...) and musl (Alpine).
+		for LIBC in glibc musl; do
+			if [ $LIBC = glibc ]; then
+				PLATS="manylinux_2_28_$M manylinux_2_17_$M manylinux2014_$M"
+			else
+				PLATS="musllinux_1_2_$M musllinux_1_1_$M"
+			fi
+			PF=()
+			for P in $PLATS; do PF+=(--platform "$P"); done
 			"$BUILDENV/bin/pip" download --quiet --dest "$WH" --only-binary=:all: \
-				--python-version "$V" --implementation cp --platform "$PLAT" \
+				--python-version "$V" --implementation cp "${PF[@]}" \
 				"$WHEEL" ||
-				echo "    (no complete set for cp$V/$PLAT; other platform tags cover it)"
+				{ echo "wheelhouse-$ARCH: cannot resolve dependencies for cp$V/$LIBC" >&2; exit 1; }
 		done
 	done
 	# Every Python version must have its compiled dependency, or install fails on that distro.
 	for V in $PYVERS; do
 		T=cp${V/./}
-		ls "$WH"/pydantic_core-*-"$T"-*"$M"*.whl >/dev/null 2>&1 ||
-			{ echo "wheelhouse-$ARCH lacks pydantic_core for $T" >&2; exit 1; }
+		for L in manylinux musllinux; do
+			ls "$WH"/pydantic_core-*-"$T"-*"$L"*"$M".whl >/dev/null 2>&1 ||
+				{ echo "wheelhouse-$ARCH lacks pydantic_core for $T/$L" >&2; exit 1; }
+		done
 	done
 	for P in $PACKAGERS; do
 		echo "==> $P $ARCH"
-		ARCH=$ARCH nfpm pkg --config packaging/nfpm.yaml --packager "$P" --target "$DIST/"
+		# nfpm expands ${VAR} in metadata fields but not in file paths: substitute ARCH here.
+		sed "s|\${ARCH}|$ARCH|g" packaging/nfpm.yaml > "$DIST/.nfpm-$ARCH.yaml"
+		ARCH=$ARCH nfpm pkg --config "$DIST/.nfpm-$ARCH.yaml" --packager "$P" --target "$DIST/"
 	done
 done
 
-rm -rf "$BUILDENV"
+rm -rf "$BUILDENV" "$DIST"/.nfpm-*.yaml
 (cd "$DIST" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS)
 echo "==> done"; ls -la "$DIST"
