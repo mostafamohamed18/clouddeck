@@ -73,6 +73,14 @@
   (pip silently fell back to pydantic 1); minimum Python is now 3.11 (FastAPI dropped 3.10);
   postinstall picks a Python the bundled wheels support; rpm requires one (rich dependency).
 
+- Phase 5 done (2026-12-08): .deb installed and enabled (clouddeck.service, user clouddeck).
+  Local config only in /etc/clouddeck/config.toml (template kept as config.toml.dist).
+  Emulator access via ACLs: u:clouddeck:x on /root and the emulator dir, u:clouddeck:r on
+  emulator_credentials and ca.pem (no change to the emulator or its service). `clouddeck doctor`
+  as the service user: all checks pass. Full E2E against the installed service: 33/33 (one
+  earlier run had a one-off failure in "services menu filters and navigates"; 24 repeats and a
+  full rerun passed). Dev server on :3000 stopped; its learned feature gaps copied over.
+
 ## On hold (user instruction, host was compromised)
 - User approved (2026-12-08) going ahead before the reinstall: install gh + nfpm, private repo
   `clouddeck` on their account, push, build, install the .deb. GHCR/PyPI still need approval.
@@ -83,10 +91,6 @@
    requires tag == version).
 3. Build locally: `scripts/build-packages.sh` (needs nfpm: a global tool, ask before
    installing) and `docker buildx build`. Smoke-test the .deb in a throwaway container.
-4. Phase 5 (ask first): install the .deb with host 0.0.0.0, port 3000, allowed hosts and
-   emulator dir from the user's instructions (local config only). The emulator dir is under
-   /root, so the `clouddeck` user cannot read it: pick ACL, copied creds/CA, or User=root
-   drop-in with the user (README "Emulator credentials").
 5. Repo creation, push, GHCR/PyPI: only with explicit approval. Configure the `release`
    environment with required reviewers and PyPI trusted publishing first.
 
