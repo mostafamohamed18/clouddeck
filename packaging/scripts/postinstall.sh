@@ -42,7 +42,7 @@ for c in python3.14 python3.13 python3.12 python3.11 python3; do
 	fi
 done
 if [ -z "$PY" ]; then
-	supported=$(ls "$WHEELS"/pydantic_core-*.whl 2>/dev/null | sed -E 's/.*-cp([0-9])([0-9]+)-.*/\1.\2/' | sort -uV | tr '\n' ' ')
+	supported=$(for f in "$WHEELS"/pydantic_core-*.whl; do echo "$f"; done | sed -E 's/.*-cp([0-9])([0-9]+)-.*/\1.\2/' | sort -uV | tr '\n' ' ')
 	echo "clouddeck: no supported Python found. Install one of: ${supported}(e.g. package python3.13)" >&2
 	exit 1
 fi

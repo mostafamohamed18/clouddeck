@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh disable=SC2034  # openrc-run reads these variables
 # CloudDeck web console for AWS-compatible emulators.
 # Overrides: /etc/conf.d/clouddeck (shell variables) and /etc/clouddeck/clouddeck.env.
 
@@ -23,6 +24,7 @@ start_pre() {
 	export CLOUDDECK_STATE_DIR="${CLOUDDECK_STATE_DIR:-/var/lib/clouddeck}"
 	if [ -r /etc/clouddeck/clouddeck.env ]; then
 		set -a
+		# shellcheck source=/dev/null
 		. /etc/clouddeck/clouddeck.env
 		set +a
 	fi

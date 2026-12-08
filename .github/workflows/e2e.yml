@@ -25,7 +25,6 @@ jobs:
       CLOUDDECK_ENDPOINT: ${{ vars.CLOUDDECK_E2E_ENDPOINT }}
       CLOUDDECK_EMULATOR_DIR: ${{ vars.CLOUDDECK_E2E_EMULATOR_DIR }}
       CLOUDDECK_PORT: "3900"
-      CLOUDDECK_STATE_DIR: ${{ runner.temp }}/clouddeck-state
       CLOUDDECK_E2E_URL: http://127.0.0.1:3900
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +40,7 @@ jobs:
           python -m venv .venv && .venv/bin/pip install -q ./backend
       - name: start CloudDeck
         run: |
+          export CLOUDDECK_STATE_DIR="$RUNNER_TEMP/clouddeck-state"
           .venv/bin/clouddeck doctor
           nohup .venv/bin/clouddeck serve > "$RUNNER_TEMP/clouddeck.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/clouddeck.pid"

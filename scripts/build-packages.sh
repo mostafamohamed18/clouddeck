@@ -79,10 +79,10 @@ for ARCH in $ARCHES; do
 		echo "==> $P $ARCH"
 		# nfpm expands ${VAR} in metadata fields but not in file paths: substitute ARCH here.
 		sed "s|\${ARCH}|$ARCH|g" packaging/nfpm.yaml > "$DIST/.nfpm-$ARCH.yaml"
-		ARCH=$ARCH nfpm pkg --config "$DIST/.nfpm-$ARCH.yaml" --packager "$P" --target "$DIST/"
+		nfpm pkg --config "$DIST/.nfpm-$ARCH.yaml" --packager "$P" --target "$DIST/"
 	done
 done
 
 rm -rf "$BUILDENV" "$DIST"/.nfpm-*.yaml
-(cd "$DIST" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS)
+(cd "$DIST" && find . -maxdepth 1 -type f ! -name '.*' -printf '%P\n' | sort | xargs sha256sum > "$DIST/.sums" && mv "$DIST/.sums" SHA256SUMS)
 echo "==> done"; ls -la "$DIST"
