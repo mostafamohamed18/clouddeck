@@ -1,4 +1,6 @@
-# CloudDeck
+<p align="center">
+  <img src="docs/images/logo.svg" alt="CloudDeck" width="520">
+</p>
 
 CloudDeck is an open-source web console for AWS-compatible emulators. Point it at a local
 emulator and browse and manage its resources in a browser, with pages laid out the way
@@ -19,6 +21,21 @@ cloud consoles usually are: service menu, resource tables, detail tabs and creat
 
 CloudDeck is for local and test emulators. It does not sign in to AWS and never asks for AWS
 account credentials.
+
+![CloudDeck console home: favorites, backend health and resource counts](docs/images/home-light.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/s3-dark.png" alt="S3 object browser in dark mode"><br><sub>S3 object browser (dark mode)</sub></td>
+    <td width="50%"><img src="docs/images/lambda-light.png" alt="Lambda function with code editor"><br><sub>Lambda function with code editor and Test</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/dynamodb-dark.png" alt="DynamoDB item explorer in dark mode"><br><sub>DynamoDB item explorer (dark mode)</sub></td>
+    <td width="50%"><img src="docs/images/stepfunctions-light.png" alt="Step Functions execution graph"><br><sub>Step Functions execution graph</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots from a local AWS Emulator with demo data.</sub>
 
 ## Before you start: an emulator
 

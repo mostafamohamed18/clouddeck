@@ -92,10 +92,10 @@
 - Login fixed before release: console is gated before render; /api/meta requires login.
 
 ## Next
-0. This host: the emulator (root) deletes and rewrites ~/.aws/emulator/9297 with 0600 files on every
-   start, so the clouddeck ACLs on those files are lost at its next restart or reboot. Fix = the
-   README step 3 drop-in for aws-emulator.service; needs the user's OK (their rule: never modify
-   aws-emulator.service). Takes effect at the emulator's next start, no restart needed.
+0. Done 2026-12-09 (user OK): this host has /etc/systemd/system/aws-emulator.service.d/clouddeck.conf,
+   which re-grants clouddeck read access to the emulator keys after each emulator start (the emulator
+   rewrites them 0600 on every start). Loaded with daemon-reload; emulator not restarted.
+   README has a logo (docs/images/logo.svg) and screenshots from a throwaway demo emulator.
 1. After the host reinstall: revoke the GitHub token used here (broad scopes), log in again;
    rebuild .tools/.venv from scratch and re-run the tests.
 2. E2E in CI: self-hosted runner labelled `clouddeck-e2e` + repo variables (see e2e.yml).
